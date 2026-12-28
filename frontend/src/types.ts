@@ -38,6 +38,14 @@ export interface FileEdit {
   archived: string | null
 }
 
+export interface ChatMeta {
+  id: string
+  title: string
+  created: string
+  updated: string
+  count: number
+}
+
 export interface Usage {
   input: number
   output: number

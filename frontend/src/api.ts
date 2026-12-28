@@ -1,4 +1,4 @@
-import type { ChatEvent, ModelInfo, TreeNode } from './types'
+import type { ChatEvent, ChatMeta, ChatMessage, ModelInfo, TreeNode } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -32,6 +32,27 @@ export const api = {
     }).then((r) => json<{ symbol: string; path: string; thesis: string }>(r)),
 
   health: () => fetch('/api/health').then((r) => json<{ ok: boolean; data_tools: string }>(r)),
+
+  listChats: (key: string) => fetch(`/api/chats/${encodeURIComponent(key)}`).then((r) => json<{ chats: ChatMeta[] }>(r)),
+
+  createChat: (key: string, title: string, messages: ChatMessage[] = []) =>
+    fetch(`/api/chats/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, messages }),
+    }).then((r) => json<{ id: string; title: string; created: string; updated: string; messages: ChatMessage[] }>(r)),
+
+  getChat: (key: string, id: string) =>
+    fetch(`/api/chats/${encodeURIComponent(key)}/${id}`).then((r) => json<{ id: string; title: string; messages: ChatMessage[] }>(r)),
+
+  saveChat: (key: string, id: string, body: { title?: string; messages?: ChatMessage[] }) =>
+    fetch(`/api/chats/${encodeURIComponent(key)}/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then((r) => json<ChatMeta>(r)),
+
+  deleteChat: (key: string, id: string) => fetch(`/api/chats/${encodeURIComponent(key)}/${id}`, { method: 'DELETE' }).then((r) => json<{ deleted: string }>(r)),
 
   text: (path: string) =>
     fetch(`/api/files/text?path=${encodeURIComponent(path)}`).then((r) =>

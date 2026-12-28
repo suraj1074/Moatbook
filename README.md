@@ -94,7 +94,12 @@ documents from the chat, so the written text can differ slightly from what it sh
 - **Widen:** the button at the top right of the document hides the chat, so wide tables (key items) fit.
 - **Models:** Claude Sonnet 5.5 by default; Haiku 5.5 (fast) and Opus 5.5 (deep) in the dropdown. IDs are in `backend/app/config.py`.
 - **Commands:** `/first-look` and `/reassess`. Any markdown file you add to `backend/app/playbooks/` becomes a `/command` named after the file.
-- **Chat history** is stored per company in your browser (not in the workspace). Clearing browser data clears it; the files are the durable record.
+- **Several chats per company.** The title at the top of the chat opens a list of that company's chats. Start a new one with **+**, reopen an old one and
+  carry on, rename or delete it. Chats are isolated from each other; anything worth keeping belongs in `thesis.md`, `tracking.md` or `research/`.
+- **Where chats are stored:** hidden files in `workspace/.chats/<SYMBOL>/`. They are not shown in the file tree, the AI cannot read them, and they are
+  included in workspace backups. Chats that older versions kept in the browser are copied in once, as "Earlier conversation".
+- **Long answers.** If a reply hits the output limit the app continues it twice by itself. If it is still cut off, press **Continue** under the message,
+  or ask for a shorter version. Very long chats send only the most recent messages (about 120,000 characters) to the model.
 
 ## The prompt is a set of files
 

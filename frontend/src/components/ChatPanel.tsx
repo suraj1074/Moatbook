@@ -1,9 +1,13 @@
-import { AlertTriangle, ArrowUp, Check, FileText, Loader2, Plus, Quote, Sparkles, Square, Trash2, Wrench, X } from 'lucide-react'
+import { AlertTriangle, ArrowUp, FileText, Plus, Quote, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { streamChat } from '../api'
-import type { ChatMessage, Chip, ModelInfo, ToolStep } from '../types'
+import { api, streamChat } from '../api'
+import { importOnce } from '../lib/chatMigration'
+import { titleFor } from '../lib/chatTitle'
+import type { ChatMessage, ChatMeta, Chip, ModelInfo } from '../types'
 import { Avatar } from './Avatar'
+import { ChatSwitcher } from './ChatSwitcher'
+import { Steps, WorkingBar, chipLabel, uid } from './ChatParts'
 import { EditCard } from './EditCard'
 import { Markdown } from './Markdown'
 
@@ -26,167 +30,100 @@ interface Props {
   focusSignal: number
 }
 
-const STORAGE_KEY = 'chats.v1'
 const GENERAL = '_general'
 const MAX_HISTORY = 30
+const ACTIVE_KEY = 'activeChat.v1'
+const CONTINUE_TEXT = 'Continue exactly where you stopped. Do not repeat anything you already wrote.'
 
-type Chats = Record<string, ChatMessage[]>
+const draftId = (key: string) => `draft:${key}`
+const isDraft = (id: string) => id.startsWith('draft:')
+const forSaving = (messages: ChatMessage[]) => messages.map((m) => ({ ...m, streaming: false }))
 
-function loadChats(): Chats {
+function loadActive(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    return JSON.parse(localStorage.getItem(ACTIVE_KEY) ?? '{}')
   } catch {
     return {}
   }
 }
 
-const uid = () => Math.random().toString(36).slice(2, 10)
-const base = (p: unknown) => String(p ?? '').split('/').pop()
-
-const kb = (n?: number) => (n ? (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n)) : '')
-
-function describeStep(s: ToolStep): { label: string; path?: string; page?: number } {
-  const i = s.input as Record<string, unknown>
-  const path = typeof i.path === 'string' ? i.path : undefined
-  if (s.status === 'running' && (s.name === 'edit_file' || s.name === 'write_file')) {
-    return { label: `Writing ${path ? base(path) : 'a file'}${s.chars ? ` · ${kb(s.chars)} chars` : '…'}`, path }
-  }
-  if (s.status === 'running' && s.name === 'start_new_thesis_version') {
-    return { label: `Writing the new thesis${s.chars ? ` · ${kb(s.chars)} chars` : '…'}` }
-  }
-  if (s.status === 'running' && s.name === 'download_document') {
-    return { label: `Downloading ${String(i.label ?? 'document')}…` }
-  }
-  switch (s.name) {
-    case 'list_files':
-      return { label: `Listed ${path || 'stocks'}` }
-    case 'read_file':
-      return { label: `Read ${base(path)}${i.start_line ? ` L${i.start_line}-${i.end_line ?? ''}` : ''}`, path }
-    case 'read_pdf_pages':
-      return {
-        label: `Read ${base(path)} p.${i.start_page ?? 1}${i.end_page ? `-${i.end_page}` : ''}`,
-        path,
-        page: Number(i.start_page ?? 1),
-      }
-    case 'search_in_file':
-      return { label: `Searched ${base(path)} for “${i.query}”`, path }
-    case 'refresh_financials':
-      return { label: s.status === 'running' ? 'Refreshing Screener data…' : s.status === 'error' ? 'Screener refresh failed' : 'Refreshed Screener data', path: typeof i.stock === 'string' ? `stocks/${i.stock.toUpperCase()}/financials/screener.md` : undefined }
-    case 'archive_thesis':
-      return { label: s.status === 'running' ? 'Archiving the thesis…' : s.status === 'error' ? 'Archive failed' : 'Archived the previous thesis' }
-    case 'load_instructions':
-      return { label: `Loaded instructions · ${String(i.name ?? '')}` }
-    case 'write_file':
-      return { label: s.status === 'error' ? `Write failed (${base(path)})` : `Wrote ${base(path)}`, path }
-    case 'edit_file':
-      return { label: s.status === 'error' ? `Edit failed (${base(path)})` : `Edited ${base(path)}`, path }
-    case 'start_new_thesis_version':
-      return { label: s.status === 'error' ? 'New thesis version not created' : `Started new thesis version · ${i.stock ?? ''}` }
-    case 'download_document': {
-      const saved = /^Saved (stocks\/\S+\.pdf)/.exec(s.summary ?? '')?.[1] ?? /^Already in the workspace: (stocks\/\S+\.pdf)/.exec(s.summary ?? '')?.[1]
-      return {
-        label: s.status === 'error' ? `Download failed (${i.label ?? 'document'})` : `Downloaded ${saved ? base(saved) : String(i.label ?? 'document')}`,
-        path: saved,
-      }
-    }
-    default: {
-      const what = s.name.replace(/^get_/, '').replace(/_/g, ' ')
-      const sym = typeof i.symbol === 'string' ? ` · ${i.symbol}` : typeof i.query === 'string' ? ` · ${i.query}` : ''
-      return { label: `Fetched ${what}${sym}` }
-    }
-  }
-}
-
-function chipLabel(c: Chip): string {
-  const name = c.file.split('/').pop()
-  if (c.start_line) return `${name} L${c.start_line}${c.end_line && c.end_line !== c.start_line ? `-${c.end_line}` : ''}`
-  if (c.page) return `${name} p.${c.page}${c.end_page && c.end_page !== c.page ? `-${c.end_page}` : ''}`
-  return name ?? c.file
-}
-
-function StepChip({ step, onCite }: { step: ToolStep; onCite: (path: string, page?: number) => void }) {
-  const d = describeStep(step)
-  return (
-    <button
-      className={`step ${step.status}`}
-      title={step.summary}
-      disabled={!d.path}
-      onClick={() => d.path && onCite(d.path, d.page)}
-    >
-      {step.status === 'running' ? <Loader2 size={12} className="spin" /> : step.status === 'ok' ? <Check size={12} /> : <AlertTriangle size={12} />}
-      <Wrench size={11} />
-      {d.label}
-    </button>
-  )
-}
-
-/** Long runs (a first look makes 40+ calls) show the latest few steps and fold the rest away. */
-function Steps({ steps, onCite }: { steps: ToolStep[]; onCite: (path: string, page?: number) => void }) {
-  const [all, setAll] = useState(false)
-  const SHOWN = 5
-  const foldable = steps.length > SHOWN + 2
-  const visible = foldable && !all ? steps.slice(-SHOWN) : steps
-  const failed = steps.filter((s) => s.status === 'error').length
-  return (
-    <div className="steps">
-      {foldable && (
-        <button className="steps-toggle" onClick={() => setAll((a) => !a)}>
-          {all ? 'Hide earlier steps' : `${steps.length - SHOWN} earlier steps${failed ? ` (${failed} failed)` : ''}`}
-        </button>
-      )}
-      {visible.map((s) => <StepChip key={s.id} step={s} onCite={onCite} />)}
-    </div>
-  )
-}
-
-const clock = (ms: number) => {
-  const s = Math.max(Math.floor(ms / 1000), 0)
-  return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`
-}
-
-/** Always-moving status line for a running reply, so a long step never looks like a hang. */
-function WorkingBar({ message }: { message: ChatMessage }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
-  const running = [...(message.steps ?? [])].reverse().find((s) => s.status === 'running')
-  const quiet = now - (message.lastEventAt ?? now)
-  let activity = 'Working'
-  if (running) activity = describeStep(running).label
-  else if (!message.text) activity = quiet > 8000 ? 'The model is thinking' : 'Working'
-  else activity = 'Writing the answer'
-  return (
-    <div className="working">
-      <Loader2 size={13} className="spin" />
-      <span className="working-activity">{activity}</span>
-      <span className="working-time">{clock(now - (message.startedAt ?? now))}</span>
-      {quiet > 8000 && <span className="working-quiet">no update for {clock(quiet)}, still running</span>}
-    </div>
-  )
-}
-
 export function ChatPanel({
   stock, openFile, models, model, onModel, chips, onRemoveChip, onClearChips, onCite, onFilesChanged, onFileEdited, autoSend, onAutoSent, hasFirstLook, onAddCompany, focusSignal,
 }: Props) {
-  const [chats, setChats] = useState<Chats>(loadChats)
+  // Messages of every chat opened in this session, by chat id (or "draft:<company>" for a chat not started yet).
+  // Kept in a ref so a streaming reply can keep filling its chat even if you switch to another one.
+  const mem = useRef<Record<string, ChatMessage[]>>({})
+  const [, bump] = useState(0)
+  const [lists, setLists] = useState<Record<string, ChatMeta[]>>({})
+  const [activeByKey, setActiveByKey] = useState<Record<string, string>>(loadActive)
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set())
   const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
-  const chatsRef = useRef(chats)
+  const [notice, setNotice] = useState<string | null>(null)
+  const aborts = useRef<Record<string, AbortController>>({})
+  const activeRef = useRef(activeByKey)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+
   const key = stock ?? GENERAL
-  const messages = chats[key] ?? []
+  const activeId = activeByKey[key] ?? draftId(key)
+  const messages = mem.current[activeId] ?? []
+  const busy = busyIds.has(activeId)
+  const list = lists[key] ?? []
+  activeRef.current = activeByKey
 
-  chatsRef.current = chats
+  const mutate = useCallback((chatId: string, fn: (m: ChatMessage[]) => ChatMessage[]) => {
+    mem.current[chatId] = fn(mem.current[chatId] ?? [])
+    bump((n) => n + 1)
+  }, [])
 
-  // Persist, but not on every streamed token.
+  const setActive = useCallback((k: string, id: string) => setActiveByKey((prev) => ({ ...prev, [k]: id })), [])
+
+  const refreshList = useCallback(async (k: string) => {
+    const { chats } = await api.listChats(k)
+    setLists((prev) => ({ ...prev, [k]: chats }))
+    return chats
+  }, [])
+
+  const loadChat = useCallback(async (k: string, id: string) => {
+    if (mem.current[id]) return
+    const chat = await api.getChat(k, id)
+    mem.current[id] = chat.messages.map((m) => ({ ...m, streaming: false }))
+    bump((n) => n + 1)
+  }, [])
+
   useEffect(() => {
-    if (Object.values(chats).some((m) => m.some((x) => x.streaming))) return
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats))
-  }, [chats])
+    localStorage.setItem(ACTIVE_KEY, JSON.stringify(activeByKey))
+  }, [activeByKey])
+
+  // When the company changes: load its chat list and open the chat you were last in (or the newest one).
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      await importOnce()
+      let chats: ChatMeta[]
+      try {
+        chats = await refreshList(key)
+      } catch {
+        return
+      }
+      if (cancelled) return
+      const current = activeRef.current[key]
+      const emptyDraft = current !== undefined && isDraft(current) && (mem.current[current]?.length ?? 0) === 0
+      const keep = current !== undefined && ((isDraft(current) && !emptyDraft) || chats.some((c) => c.id === current))
+      const pick = keep ? current : (chats[0]?.id ?? draftId(key))
+      setActive(key, pick)
+      if (!isDraft(pick)) {
+        try {
+          await loadChat(key, pick)
+        } catch {
+          setActive(key, draftId(key))
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [key, refreshList, loadChat, setActive])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -196,31 +133,50 @@ export function ChatPanel({
   useEffect(() => {
     const el = listRef.current
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight
-  }, [messages])
+  })
 
-  const patchAssistant = useCallback((chatKey: string, id: string, fn: (m: ChatMessage) => ChatMessage) => {
-    setChats((prev) => ({
-      ...prev,
-      [chatKey]: (prev[chatKey] ?? []).map((m) => (m.id === id ? { ...fn(m), lastEventAt: Date.now() } : m)),
-    }))
-  }, [])
+  const patchAssistant = useCallback(
+    (chatId: string, id: string, fn: (m: ChatMessage) => ChatMessage) =>
+      mutate(chatId, (msgs) => msgs.map((m) => (m.id === id ? { ...fn(m), lastEventAt: Date.now() } : m))),
+    [mutate],
+  )
 
-  const send = async (override?: string) => {
+  const send = async (override?: string, opts: { newChat?: boolean } = {}) => {
     const text = (override ?? input).trim()
-    if ((!text && chips.length === 0) || busy) return
-    const chatKey = key
+    if (!text && chips.length === 0) return
+    const sendKey = key
+    let chatId = opts.newChat ? draftId(sendKey) : activeId
+    if (busyIds.has(chatId)) return
+
     const userMsg: ChatMessage = { id: uid(), role: 'user', text: text || 'Analyse the quoted passage.', chips }
     const asstId = uid()
     const asst: ChatMessage = { id: asstId, role: 'assistant', text: '', steps: [], streaming: true, startedAt: Date.now(), lastEventAt: Date.now() }
-    const history = [...(chatsRef.current[chatKey] ?? []), userMsg].slice(-MAX_HISTORY)
+    const prior = opts.newChat ? [] : (mem.current[chatId] ?? [])
 
-    setChats((prev) => ({ ...prev, [chatKey]: [...(prev[chatKey] ?? []), userMsg, asst] }))
+    // A chat is created in the workspace when its first message is sent.
+    if (isDraft(chatId)) {
+      try {
+        const created = await api.createChat(sendKey, titleFor(userMsg.text))
+        delete mem.current[chatId]
+        chatId = created.id
+        mem.current[chatId] = []
+        setActive(sendKey, chatId)
+        setLists((prev) => ({ ...prev, [sendKey]: [{ id: created.id, title: created.title, created: created.created, updated: created.updated, count: 0 }, ...(prev[sendKey] ?? [])] }))
+        setNotice(null)
+      } catch (e) {
+        setNotice(`This chat could not be saved to the workspace (${(e as Error).message}). It works, but will be lost on reload.`)
+      }
+    }
+
+    const history = [...prior, userMsg].slice(-MAX_HISTORY)
+    mutate(chatId, () => [...prior, userMsg, asst])
+    if (!isDraft(chatId)) void api.saveChat(sendKey, chatId, { messages: forSaving([...prior, userMsg]) }).catch(() => undefined)
     if (override === undefined) setInput('')
     onClearChips()
-    setBusy(true)
+    setBusyIds((p) => new Set(p).add(chatId))
     let editsInReply = 0
     const ctrl = new AbortController()
-    abortRef.current = ctrl
+    aborts.current[chatId] = ctrl
 
     const body = {
       messages: history.map((m) => ({
@@ -236,23 +192,23 @@ export function ChatPanel({
       for await (const ev of streamChat(body, ctrl.signal)) {
         switch (ev.type) {
           case 'text_delta':
-            patchAssistant(chatKey, asstId, (m) => ({ ...m, text: m.text + ev.text }))
+            patchAssistant(chatId, asstId, (m) => ({ ...m, text: m.text + ev.text }))
             break
           case 'tool_progress':
-            patchAssistant(chatKey, asstId, (m) => {
+            patchAssistant(chatId, asstId, (m) => {
               const steps = m.steps ?? []
               const known = steps.some((s) => s.id === ev.id)
-              const input = ev.path ? { path: ev.path } : {}
+              const inp = ev.path ? { path: ev.path } : {}
               return {
                 ...m,
                 steps: known
-                  ? steps.map((s) => (s.id === ev.id ? { ...s, chars: ev.chars, input: { ...s.input, ...input } } : s))
-                  : [...steps, { id: ev.id, name: ev.name, input, status: 'running', chars: ev.chars }],
+                  ? steps.map((s) => (s.id === ev.id ? { ...s, chars: ev.chars, input: { ...s.input, ...inp } } : s))
+                  : [...steps, { id: ev.id, name: ev.name, input: inp, status: 'running', chars: ev.chars }],
               }
             })
             break
           case 'tool_start':
-            patchAssistant(chatKey, asstId, (m) => {
+            patchAssistant(chatId, asstId, (m) => {
               const steps = m.steps ?? []
               return {
                 ...m,
@@ -263,11 +219,9 @@ export function ChatPanel({
             })
             break
           case 'tool_end':
-            patchAssistant(chatKey, asstId, (m) => ({
+            patchAssistant(chatId, asstId, (m) => ({
               ...m,
-              steps: (m.steps ?? []).map((s) =>
-                s.id === ev.id ? { ...s, status: ev.ok ? 'ok' : 'error', summary: ev.summary } : s,
-              ),
+              steps: (m.steps ?? []).map((s) => (s.id === ev.id ? { ...s, status: ev.ok ? 'ok' : 'error', summary: ev.summary } : s)),
             }))
             break
           case 'files_changed':
@@ -275,37 +229,49 @@ export function ChatPanel({
             break
           case 'file_edited': {
             const { type: _t, ...edit } = ev
-            patchAssistant(chatKey, asstId, (m) => ({ ...m, edits: [...(m.edits ?? []), edit] }))
+            patchAssistant(chatId, asstId, (m) => ({ ...m, edits: [...(m.edits ?? []), edit] }))
             onFileEdited(ev.path, editsInReply++ === 0 || ev.path.includes('/research/first-look'))
             break
           }
           case 'usage':
-            patchAssistant(chatKey, asstId, (m) => ({
+            patchAssistant(chatId, asstId, (m) => ({
               ...m,
               usage: { input: ev.input, output: ev.output, cache_read: ev.cache_read, cache_write: ev.cache_write, model: ev.model },
             }))
             break
           case 'error':
-            patchAssistant(chatKey, asstId, (m) => ({ ...m, error: ev.message }))
+            patchAssistant(chatId, asstId, (m) => ({ ...m, error: ev.message }))
             break
         }
       }
     } catch (e) {
       if ((e as Error).name !== 'AbortError') {
-        patchAssistant(chatKey, asstId, (m) => ({ ...m, error: (e as Error).message || 'Request failed' }))
+        patchAssistant(chatId, asstId, (m) => ({ ...m, error: (e as Error).message || 'Request failed' }))
       }
     } finally {
-      patchAssistant(chatKey, asstId, (m) => ({ ...m, streaming: false }))
-      setBusy(false)
-      abortRef.current = null
+      patchAssistant(chatId, asstId, (m) => ({ ...m, streaming: false }))
+      setBusyIds((p) => {
+        const next = new Set(p)
+        next.delete(chatId)
+        return next
+      })
+      delete aborts.current[chatId]
+      if (!isDraft(chatId)) {
+        try {
+          await api.saveChat(sendKey, chatId, { messages: forSaving(mem.current[chatId] ?? []) })
+          await refreshList(sendKey)
+        } catch (e) {
+          setNotice(`This chat could not be saved (${(e as Error).message}).`)
+        }
+      }
     }
   }
 
-  // Start a queued command (the first-look run after adding a stock) once the chat for that stock is showing.
+  // Start a queued command (the first-look run after adding a company) in a chat of its own.
   useEffect(() => {
-    if (autoSend && autoSend.stock === stock && !busy) {
+    if (autoSend && autoSend.stock === stock) {
       onAutoSent()
-      void send(autoSend.text)
+      void send(autoSend.text, { newChat: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend, stock])
@@ -317,12 +283,53 @@ export function ChatPanel({
     }
   }
 
-  const clear = () => {
-    if (messages.length === 0 || !window.confirm(`Clear the chat for ${stock ?? 'general'}?`)) return
-    setChats((prev) => ({ ...prev, [key]: [] }))
+  const newChat = () => {
+    mem.current[draftId(key)] = []
+    setActive(key, draftId(key))
+    setInput('')
+    bump((n) => n + 1)
+    inputRef.current?.focus()
+  }
+
+  const selectChat = async (id: string) => {
+    setActive(key, id)
+    try {
+      await loadChat(key, id)
+    } catch (e) {
+      setNotice(`Could not open that chat (${(e as Error).message}).`)
+      await refreshList(key).catch(() => undefined)
+    }
+  }
+
+  const renameChat = async (id: string, title: string) => {
+    try {
+      await api.saveChat(key, id, { title })
+      await refreshList(key)
+    } catch (e) {
+      setNotice(`Could not rename the chat (${(e as Error).message}).`)
+    }
+  }
+
+  const deleteChat = async (id: string) => {
+    const meta = list.find((c) => c.id === id)
+    if (!window.confirm(`Delete the chat “${meta?.title ?? 'this chat'}”? Anything important should already be in the documents.`)) return
+    try {
+      await api.deleteChat(key, id)
+      aborts.current[id]?.abort()
+      delete mem.current[id]
+      const chats = await refreshList(key)
+      if (activeId === id) {
+        const next = chats[0]?.id
+        if (next) await selectChat(next)
+        else newChat()
+      }
+    } catch (e) {
+      setNotice(`Could not delete the chat (${(e as Error).message}).`)
+    }
   }
 
   const openName = openFile?.split('/').pop()
+  const currentTitle = isDraft(activeId) ? 'New chat' : (list.find((c) => c.id === activeId)?.title ?? 'Chat')
 
   const SUGGESTIONS = [
     'Summarise the key risks in the latest annual report',
@@ -335,12 +342,27 @@ export function ChatPanel({
       <div className="panel-head">
         {stock && <Avatar symbol={stock} />}
         <span className="head-title">{stock ?? 'Chat'}</span>
-        {stock && <span className="head-sub">Research chat</span>}
+        <ChatSwitcher
+          chats={list}
+          activeId={activeId}
+          isDraft={isDraft(activeId)}
+          title={currentTitle}
+          onSelect={(id) => void selectChat(id)}
+          onNew={newChat}
+          onRename={(id, title) => void renameChat(id, title)}
+          onDelete={(id) => void deleteChat(id)}
+        />
         <span className="spacer" />
-        <button className="icon-btn" title="Clear this chat" onClick={clear}>
-          <Trash2 size={15} />
+        <button className="icon-btn" title="New chat" onClick={newChat}>
+          <Plus size={16} />
         </button>
       </div>
+      {notice && (
+        <div className="notice-bar">
+          <AlertTriangle size={13} /> {notice}
+          <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => setNotice(null)} title="Dismiss"><X size={12} /></button>
+        </div>
+      )}
 
       <div className="messages" ref={listRef}>
         <div className="thread">
@@ -358,7 +380,7 @@ export function ChatPanel({
                         <div className="t">Run a first-look analysis</div>
                         <div className="d">Pull the data and key documents, form hypotheses, and set up a deep-dive agenda.</div>
                       </span>
-                      <button className="btn primary" onClick={() => void send('/first-look')}>Start</button>
+                      <button className="btn primary" onClick={() => void send('/first-look', { newChat: messages.length > 0 })}>Start</button>
                     </div>
                   )}
                   <div className="suggestions">
@@ -380,7 +402,7 @@ export function ChatPanel({
               )}
             </div>
           )}
-          {messages.map((m) => (
+          {messages.map((m, idx) => (
             <div key={m.id} className={`msg ${m.role}`}>
               {m.role === 'user' ? (
                 <>
@@ -404,7 +426,15 @@ export function ChatPanel({
                   {m.edits && m.edits.map((e, k) => <EditCard key={k} edit={e} onOpen={onCite} />)}
                   {m.streaming && <WorkingBar message={m} />}
                   {m.text && <Markdown text={m.text} citations onCite={onCite} />}
-                  {m.error && <div className="error-box"><AlertTriangle size={15} /> {m.error}</div>}
+                  {m.error && (
+                    <div className="error-box">
+                      <AlertTriangle size={15} />
+                      <span style={{ flex: 1 }}>{m.error}</span>
+                      {idx === messages.length - 1 && !busy && /cut off|length limit/i.test(m.error) && (
+                        <button className="btn" onClick={() => void send(CONTINUE_TEXT)}>Continue</button>
+                      )}
+                    </div>
+                  )}
                   {m.usage && !m.streaming && (
                     <div className="usage">
                       {m.usage.model} · {m.usage.input.toLocaleString()} in / {m.usage.output.toLocaleString()} out
@@ -457,7 +487,7 @@ export function ChatPanel({
               ))}
             </select>
             {busy ? (
-              <button className="send stop" title="Stop" onClick={() => abortRef.current?.abort()}>
+              <button className="send stop" title="Stop" onClick={() => aborts.current[activeId]?.abort()}>
                 <Square size={13} fill="currentColor" />
               </button>
             ) : (

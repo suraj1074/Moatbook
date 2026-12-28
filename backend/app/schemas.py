@@ -33,6 +33,16 @@ class ChatRequest(BaseModel):
     model: str | None = None
 
 
+class NewChat(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    messages: list[dict] = Field(default_factory=list)
+
+
+class ChatUpdate(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    messages: list[dict] | None = None
+
+
 class CreateStock(BaseModel):
     symbol: str = Field(max_length=60)
     name: str | None = Field(default=None, max_length=120)

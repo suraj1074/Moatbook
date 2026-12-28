@@ -56,3 +56,9 @@ def test_load_instructions_tool(ws, settings):
     assert "load_instructions" in names
     spec = next(t for t in s.specs() if t["toolSpec"]["name"] == "load_instructions")
     assert "core-docs" in spec["toolSpec"]["inputSchema"]["json"]["properties"]["name"]["enum"]
+
+
+def test_reassess_instructions_keep_the_reply_short_and_free_of_scratch_work():
+    text = prompts.topic_text("reassess")
+    assert "700 words" in text and "silently" in text and "never the unchanged parts" in text
+    assert "length limit" in prompts.build_system_prompt()

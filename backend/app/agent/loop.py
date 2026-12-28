@@ -22,6 +22,8 @@ SUMMARY_CHARS = 160
 HISTORY_BUDGET_CHARS = 350_000   # roughly 90k tokens of conversation before old tool output is trimmed
 KEEP_RECENT_MESSAGES = 4
 STUB_CHARS = 400
+CONTINUE_PROMPT = "Continue exactly where you stopped. Do not repeat anything you already wrote."
+MAX_CONTINUATIONS = 2
 CUT_OFF_MESSAGE = (
     "Error: your reply was cut off before this tool call was complete, so it was not run. "
     "Call it again with less content per call (for example, write a long file in several smaller edit_file calls)."
@@ -94,6 +96,8 @@ def run_agent(
 
     totals = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     emitted_text = False
+    continuations = 0
+    joining = False   # the next text continues a reply that was cut off, so no paragraph break
 
     for _step in range(settings.max_agent_steps):
         final = None
@@ -102,9 +106,10 @@ def run_agent(
         for event in llm.stream(spec.id, system, with_cache_point(messages), tools, settings.max_output_tokens):
             if event["type"] == "text_delta":
                 # Text from a later step must not run into the text before the tool calls.
-                if emitted_text and not step_started:
+                if emitted_text and not step_started and not joining:
                     yield {"type": "text_delta", "text": "\n\n"}
                 step_started = emitted_text = True
+                joining = False
                 yield event
             elif event["type"] == "tool_progress":
                 yield event  # a long tool call (e.g. a big file) is still being written
@@ -124,8 +129,13 @@ def run_agent(
         if final["content"]:
             messages.append({"role": "assistant", "content": final["content"]})
         cut_off = final["stop_reason"] == "max_tokens"
+        if cut_off and not tool_uses and final["content"] and continuations < MAX_CONTINUATIONS:
+            continuations += 1
+            joining = True
+            messages.append({"role": "user", "content": [{"text": CONTINUE_PROMPT}]})
+            continue
         if cut_off and not tool_uses:
-            yield {"type": "error", "message": "The answer was cut off (output limit reached). Ask for a shorter answer or a narrower question."}
+            yield {"type": "error", "message": "The reply hit the length limit and was cut off. Press Continue to resume it, or ask for a shorter version."}
         if (final["stop_reason"] != "tool_use" and not (cut_off and tool_uses)) or not tool_uses:
             yield {"type": "usage", **totals, "model": model_key}
             return

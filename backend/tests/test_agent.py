@@ -208,3 +208,59 @@ def test_tool_progress_events_pass_through_the_loop(ws, settings):
 
     events = list(run_agent(ws, ProgressLLM([]), settings, ChatRequest(messages=[msg("user", "x")])))
     assert [e["type"] for e in events] == ["tool_progress", "text_delta", "usage"]
+
+
+# ------------------------------------------------------------------ output limit, history budget, commands in history
+def test_a_reply_cut_off_by_the_output_limit_is_continued_automatically(ws, settings):
+    class CutThenFinish(FakeLLM):
+        def stream(self, model_id, system, messages, tools, max_tokens):
+            self.calls.append({"messages": list(messages)})
+            n = len(self.calls)
+            text, stop = {1: ("The first half of a long", "max_tokens"), 2: (" answer, and the rest.", "end_turn")}[n]
+            yield {"type": "text_delta", "text": text}
+            yield {"type": "message", "stop_reason": stop, "usage": {}, "content": [{"text": text}]}
+
+    llm = CutThenFinish([])
+    events = list(run_agent(ws, llm, settings, ChatRequest(messages=[msg("user", "write a lot")])))
+    assert "".join(e["text"] for e in events if e["type"] == "text_delta") == "The first half of a long answer, and the rest."
+    assert not any(e["type"] == "error" for e in events)
+    resumed = llm.calls[1]["messages"]
+    assert resumed[-2]["role"] == "assistant" and resumed[-1]["role"] == "user"
+    assert "Continue exactly where you stopped" in resumed[-1]["content"][0]["text"]
+
+
+def test_continuation_stops_after_two_tries_and_says_how_to_go_on(ws, settings):
+    class AlwaysCut(FakeLLM):
+        def stream(self, model_id, system, messages, tools, max_tokens):
+            self.calls.append({"messages": list(messages)})
+            yield {"type": "text_delta", "text": "more "}
+            yield {"type": "message", "stop_reason": "max_tokens", "usage": {}, "content": [{"text": "more "}]}
+
+    llm = AlwaysCut([])
+    events = list(run_agent(ws, llm, settings, ChatRequest(messages=[msg("user", "x")])))
+    assert len(llm.calls) == 3                                     # the reply plus two continuations
+    err = next(e for e in events if e["type"] == "error")
+    assert "Press Continue" in err["message"]
+
+
+def test_only_the_newest_message_expands_a_slash_command(ws):
+    ws.create_stock("TCS")
+    req = ChatRequest(
+        messages=[msg("user", "/first-look"), msg("assistant", "Done. The screening view is Yes."), msg("user", "/reassess")],
+        context={"stock": "TCS"},
+    )
+    out = build_messages(ws, req)
+    assert out[0]["content"][0]["text"] == "/first-look"          # kept as typed
+    assert "Reassess the active stock" in out[-1]["content"][0]["text"]
+
+
+def test_history_is_capped_by_size_and_still_starts_with_the_user(ws):
+    from app.agent.context import fit_budget
+
+    big = "x" * 70_000
+    history = [msg("user", "one"), msg("assistant", big), msg("user", "two"), msg("assistant", big), msg("user", "three")]
+    kept = fit_budget(history, budget=120_000)
+    assert kept[0].role == "user" and kept[-1].text == "three"
+    assert sum(len(m.text) for m in kept) <= 120_000 + 10
+    assert [m.text for m in kept][-1] == "three" and len(kept) < len(history)
+    assert fit_budget([msg("user", "y" * 150_000)], budget=100)[0].text.startswith("y")   # the newest always stays
