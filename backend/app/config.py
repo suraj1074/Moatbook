@@ -1,0 +1,67 @@
+"""Application settings. Override any value with an STOCKAI_* environment variable or .env."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+class ModelSpec(BaseModel):
+    label: str
+    id: str
+
+
+DEFAULT_MODELS: dict[str, ModelSpec] = {
+    "sonnet": ModelSpec(label="Claude Sonnet 5.5", id="global.anthropic.claude-sonnet-5-5"),
+    "haiku": ModelSpec(label="Claude Haiku 5.5 (fast)", id="global.anthropic.claude-haiku-5-5"),
+    "opus": ModelSpec(label="Claude Opus 5.5 (deep analysis)", id="global.anthropic.claude-opus-5-5"),
+}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="STOCKAI_",
+        env_file=str(REPO_ROOT / ".env"),
+        extra="ignore",
+    )
+
+    # The app has no login, so it only ever listens on loopback (see main.py).
+    host: str = "127.0.0.1"
+    port: int = 8000
+    # Port of the Vite dev server; its origin is accepted during `make dev`.
+    dev_port: int = 5173
+
+    workspace: Path = REPO_ROOT / "workspace"
+    frontend_dist: Path = REPO_ROOT / "frontend" / "dist"
+
+    # None -> boto3's normal resolution (AWS_REGION, ~/.aws/config), then us-west-2.
+    aws_region: str | None = None
+    models: dict[str, ModelSpec] = DEFAULT_MODELS
+    default_model: str = "sonnet"
+
+    max_agent_steps: int = 40
+    max_output_tokens: int = 16000
+    max_upload_mb: int = 300
+
+    # Screener.in / NSE data tools (run as a local MCP server) and the document downloader.
+    screener_enabled: bool = True
+    max_downloads_per_turn: int = 5
+    max_download_mb: int = 150
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        return ["127.0.0.1", "localhost"]
+
+    @property
+    def allowed_origins(self) -> set[str]:
+        ports = {self.port, self.dev_port}
+        return {f"http://{h}:{p}" for h in ("127.0.0.1", "localhost") for p in ports}
+
+
+def get_settings() -> Settings:
+    return Settings()

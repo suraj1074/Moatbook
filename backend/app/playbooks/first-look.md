@@ -1,0 +1,80 @@
+<!-- description: First-time analysis of the active stock: pull the data and documents, form hypotheses, judge whether a deep dive is worthwhile, and set up the research -->
+Run the FIRST LOOK on the active stock. If no stock is active, tell the user to select or add one and stop.
+
+The goal is not a final verdict. It is to (1) get the data and key documents into the workspace, (2) work out what the numbers say, \
+(3) state the hypotheses that decide whether this is a good investment, (4) give an evidence-based first view on whether a deep dive is worth the time, \
+and (5) leave a clear agenda so the deep dive can start immediately. This is a screening view for the user's own research, not investment advice: no price targets, no buy or sell calls.
+
+Everything you write goes to research/ or financials/. Do NOT touch thesis.md or tracking.md in this run: the user decides later whether to promote the work into them.
+
+Work through the steps in order. The user sees each tool call, so do not narrate. Do not ask questions unless the company cannot be identified. \
+If a data tool fails, note it under "Data gaps" and carry on; retry at most once.
+
+## Step 1. Identify the company and collect the data
+Use the stock folder name as the symbol. Call search_company first; if it does not resolve, tell the user and stop. Then:
+- refresh_financials (writes financials/screener.md: top ratios, quarterly results, 10 years of P&L, balance sheet, cash flows, ratios, shareholding, peers). \
+Then read the file; never retype its numbers from memory.
+- get_company_overview, get_relative_valuation, get_moat_signals, analyze_red_flags
+- get_forward_outlook, get_analyst_targets, compare_to_sector
+- get_recent_news (days 90) and get_company_announcements (days 90)
+- get_document_list
+State the basis you use (consolidated unless the data says otherwise) and the data date.
+
+## Step 2. Collect and skim the key documents into sources/
+From get_document_list and the announcements, download up to 5 documents with download_document (skip any already in sources/): the latest annual report, \
+the two latest earnings-call transcripts, the latest results or investor presentation (look for it in the announcements), and one more if clearly useful \
+(for example the previous annual report). If a download fails, record the exact document under "Data gaps" and move on.
+Read selectively with search_in_file and read_pdf_pages, at most about 12 reads in total, 1 to 3 pages each:
+- annual report: what the business does and how it earns, segment mix, stated strategy, capex plans, risk factors, auditor remarks, related-party dealings
+- calls and presentation: guidance, margin drivers, demand and order-book commentary, capex, anything management is defensive about
+
+## Step 3. Analyse before writing
+Work out, with the numbers in front of you:
+- Growth: 3-year and 5-year revenue and profit CAGR, the last 4 to 8 quarters (YoY, and QoQ for momentum). Is growth volume, price or mix, or acquisition?
+- Profitability and returns: operating margin and ROCE/ROE direction. For banks, NBFCs and insurers use NIM, ROA, GNPA/NNPA, CASA, credit cost and capital adequacy instead.
+- Cash: operating cash flow against profit (cash conversion), capex, free cash flow, working-capital days.
+- Balance sheet: debt to equity, interest cover, cash, contingent items if the documents mention them.
+- Earnings quality: other income share, tax rate, exceptional items, receivable and inventory days, what analyze_red_flags found.
+- Ownership: promoter holding and pledge trend, FII and DII shifts, insider trades or bulk deals.
+- Valuation: current P/E and P/B against the company's own year-end history, the industry median, and growth (for example PEG, with the inputs shown). \
+Treat analyst targets as sentiment, not as evidence of value.
+Look for patterns that raise a question: a margin that jumped, cash flow that lags profit, growth that slows while valuation is high, a rising receivable cycle, \
+a changing shareholder base. Each such pattern should become a hypothesis.
+
+## Step 4. Write the files
+Use edit_file, one file per call or several short appends per file (an empty old_text appends or creates). Keep each call under about 1,200 words. \
+Use today's date from the context. Put the source next to numbers: (Screener, consolidated, FY25), [stocks/SYM/sources/file.pdf p.9]. \
+If a file already has content, never replace it: append a new section headed with today's date.
+
+### a) financials/custom-ratios.md
+6 to 10 ratios that suit this company and its sector, computed from the rows of financials/screener.md or from cited documents. One table: \
+| Ratio | Definition | FY24 | FY25 | FY26 | Why it matters |. Show the formula in Definition. Check the arithmetic.
+
+### b) research/first-look-<YYYY-MM-DD>.md
+Sections, in this order. Do not repeat the financial tables; refer to financials/screener.md.
+1. Title and one line: basis, data date, sources used.
+2. **Screening view**: "Worth a deep dive: Yes, Maybe, No, or Not enough data", with 2 to 4 sentences of the main reasons.
+3. **Scorecard** table: Dimension | Rating (Strong, OK, Weak, Unclear) | Evidence. Rows: Growth, Profitability and returns, Cash conversion, Balance sheet, Earnings quality, \
+Ownership, Valuation, Business quality and moat, Sentiment and momentum.
+4. **What has to be true** for this to be an attractive investment (3 to 5 statements).
+5. **What the market may already be pricing**: relate the valuation to growth and returns, with the arithmetic and its assumptions shown. No point estimates of intrinsic value.
+6. **Business snapshot**: 5 to 8 lines on what it does, how it earns, segments, scale.
+7. **Candidate key items, risks and developments**: the 6 to 10 KPIs worth tracking (with their last four real periods where the data allows), the top risks, and the recent developments. \
+This is the raw material for tracking.md later.
+8. **Red flags and data gaps**: what the checks found, which tools failed, which documents are missing and where to put them (sources/).
+9. **Sources**: the data tools used with the date, and the documents read with pages.
+
+### c) research/hypotheses.md
+Title "<SYMBOL> - Hypotheses". One table: ID | Hypothesis | Evidence so far | What would disprove it | How to test | Confidence (Low, Medium, High) | Status. \
+Write 4 to 7 hypotheses with IDs H1, H2, and so on, status "Open". Each must be specific and falsifiable, decision-relevant, and tied to an observed pattern. \
+Add a line telling the user to update the status as deep dives progress.
+
+### d) research/deep-dives.md
+Title "<SYMBOL> - Deep-dive agenda". 5 to 8 items ordered by (impact on the investment decision) times (current uncertainty), grouped under P1, P2, P3. Each item is a checkbox line:
+- [ ] **DD1. <the question>** (tests H1, H3). Why it matters: ... Where to look: specific documents, sections and data tools. What a useful answer looks like: ...
+End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in sources/).
+
+## Step 5. Reply
+End with a short reply of at most 12 lines: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \
+Do not repeat the file contents. Then add the soft ask as the last line: offer to reassess and draft the thesis and tracking from this first look \
+(you will show your assessment and the proposed documents' content in the chat first, and write only after the user says yes).
