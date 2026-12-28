@@ -49,7 +49,7 @@ def create_app(
     app.state.workspace = workspace
     app.state.mcp = mcp
     app.state.fetch = fetch
-    app.state.llm_factory = llm_factory or (lambda: BedrockLLM(settings.aws_region))
+    app.state.llm_factory = llm_factory or (lambda: BedrockLLM(settings.aws_region, settings.aws_profile))
 
     @app.exception_handler(WorkspaceError)
     async def workspace_error(_: Request, exc: WorkspaceError) -> JSONResponse:

@@ -26,7 +26,9 @@ make start    # builds the UI and serves it at http://127.0.0.1:8000
 ```
 
 For development with hot reload: `make dev` (UI on http://127.0.0.1:5173). Tests: `make test`.
-If the chat says your AWS credentials expired, refresh them and send again; no restart is needed.
+To use a named AWS profile, set `STOCKAI_AWS_PROFILE=<profile>` in `.env` (for SSO profiles, run `aws sso login --profile <profile>` first).
+Without it, the default credential chain is used (including the `AWS_PROFILE` environment variable).
+Credentials are verified (`sts:GetCallerIdentity`) before each chat request. If they are missing or expired, the chat tells you to update them; refresh and send again, no restart is needed.
 
 ## Adding a company
 
@@ -138,7 +140,7 @@ Your documents are sent to Amazon Bedrock when you chat about them.
 
 ## Configuration (`.env`, all optional)
 
-`STOCKAI_AWS_REGION`, `STOCKAI_DEFAULT_MODEL`, `STOCKAI_WORKSPACE`, `STOCKAI_PORT`, `STOCKAI_MAX_UPLOAD_MB`, `STOCKAI_SCREENER_ENABLED`,
+`STOCKAI_AWS_PROFILE`, `STOCKAI_AWS_REGION`, `STOCKAI_DEFAULT_MODEL`, `STOCKAI_WORKSPACE`, `STOCKAI_PORT`, `STOCKAI_MAX_UPLOAD_MB`, `STOCKAI_SCREENER_ENABLED`,
 `STOCKAI_MAX_DOWNLOADS_PER_TURN`. Credentials are never stored here; the normal AWS credential chain is used.
 
 ## Upgrading a company from the older layout

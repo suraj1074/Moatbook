@@ -41,6 +41,8 @@ class Settings(BaseSettings):
 
     # None -> boto3's normal resolution (AWS_REGION, ~/.aws/config), then us-west-2.
     aws_region: str | None = None
+    # Named profile from ~/.aws/config or ~/.aws/credentials. None -> the default credential chain.
+    aws_profile: str | None = None
     models: dict[str, ModelSpec] = DEFAULT_MODELS
     default_model: str = "sonnet"
 

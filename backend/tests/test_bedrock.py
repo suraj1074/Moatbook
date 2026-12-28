@@ -46,3 +46,69 @@ def test_progress_is_throttled(monkeypatch):
     out = list(make(tool_events(parts), monkeypatch, interval=3600).stream("m", [], [], [], 100))
     assert sum(1 for e in out if e["type"] == "tool_progress") == 1   # only the start event
     assert out[-1]["content"][0]["toolUse"]["input"]["path"] == "a.md"
+
+
+# --- credential pre-check and profile selection ---
+import pytest
+from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
+from app.llm.bedrock import LLMError, check_credentials
+
+
+class FakeSession:
+    def __init__(self, creds=object(), sts_error=None):
+        self.creds, self.sts_error = creds, sts_error
+
+    def get_credentials(self):
+        return self.creds
+
+    def client(self, name, **kwargs):
+        err = self.sts_error
+
+        class Sts:
+            def get_caller_identity(self):
+                if err:
+                    raise err
+                return {"Account": "1"}
+        return Sts()
+
+
+def test_check_credentials_ok():
+    check_credentials(FakeSession(), "us-west-2", "dev")
+
+
+def test_check_credentials_missing_names_profile():
+    with pytest.raises(LLMError, match="No AWS credentials found.*profile 'dev'.*aws sso login --profile dev"):
+        check_credentials(FakeSession(creds=None), "us-west-2", "dev")
+
+
+def test_check_credentials_expired():
+    err = ClientError({"Error": {"Code": "ExpiredToken", "Message": "x"}}, "GetCallerIdentity")
+    with pytest.raises(LLMError, match="expired or invalid.*profile 'dev'"):
+        check_credentials(FakeSession(sts_error=err), "us-west-2", "dev")
+
+
+def test_check_credentials_without_profile_suggests_setting():
+    with pytest.raises(LLMError, match="STOCKAI_AWS_PROFILE"):
+        check_credentials(FakeSession(creds=None), "us-west-2")
+
+
+def test_unknown_profile_is_reported(monkeypatch):
+    def boom(profile_name=None):
+        raise ProfileNotFound(profile=profile_name)
+    monkeypatch.setattr(bedrock.boto3, "Session", boom)
+    with pytest.raises(LLMError, match="profile 'nope' was not found"):
+        BedrockLLM("us-west-2", "nope")
+
+
+def test_init_uses_profile_and_checks_before_client(monkeypatch):
+    seen = {}
+
+    class S(FakeSession):
+        region_name = "us-east-1"
+        def __init__(self, profile_name=None):
+            super().__init__(creds=None)
+            seen["profile"] = profile_name
+    monkeypatch.setattr(bedrock.boto3, "Session", S)
+    with pytest.raises(LLMError):
+        BedrockLLM(None, "work")
+    assert seen["profile"] == "work"

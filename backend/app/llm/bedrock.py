@@ -9,7 +9,7 @@ from typing import Any, Protocol
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
+from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, ProfileNotFound
 
 
 PROGRESS_INTERVAL_S = 0.4   # how often to report a tool call that is still being written
@@ -34,14 +34,22 @@ class LLM(Protocol):
         ...
 
 
-def _friendly(err: Exception) -> LLMError:
+def _refresh_hint(profile: str | None) -> str:
+    if profile:
+        return f"Update the credentials for AWS profile '{profile}' (for SSO: aws sso login --profile {profile}) and try again."
+    return "Refresh your AWS credentials (or set STOCKAI_AWS_PROFILE to use a named profile) and try again."
+
+
+def _friendly(err: Exception, profile: str | None = None) -> LLMError:
+    if isinstance(err, ProfileNotFound):
+        return LLMError(f"AWS profile '{profile}' was not found. Check STOCKAI_AWS_PROFILE against ~/.aws/config.")
     if isinstance(err, NoCredentialsError):
-        return LLMError("No AWS credentials found. Refresh your AWS credentials and try again.")
+        return LLMError(f"No AWS credentials found. {_refresh_hint(profile)}")
     if isinstance(err, ClientError):
         code = err.response.get("Error", {}).get("Code", "")
         msg = err.response.get("Error", {}).get("Message", str(err))
         if code in {"ExpiredTokenException", "ExpiredToken", "UnrecognizedClientException", "InvalidSignatureException"}:
-            return LLMError("AWS credentials expired or invalid. Refresh your AWS credentials and try again.")
+            return LLMError(f"AWS credentials expired or invalid. {_refresh_hint(profile)}")
         if code == "AccessDeniedException":
             return LLMError(f"Bedrock access denied for this model: {msg}")
         if code in {"ThrottlingException", "ServiceQuotaExceededException"}:
@@ -52,11 +60,37 @@ def _friendly(err: Exception) -> LLMError:
     return LLMError(f"Could not reach Bedrock: {err}")
 
 
+def check_credentials(session: boto3.Session, region: str, profile: str | None = None) -> None:
+    """Raise LLMError unless the session holds working AWS credentials.
+
+    Uses sts:GetCallerIdentity, which any valid credentials may call and which needs no IAM permission.
+    """
+    try:
+        if session.get_credentials() is None:
+            raise NoCredentialsError()
+        session.client(
+            "sts", region_name=region, config=Config(connect_timeout=5, read_timeout=10, retries={"max_attempts": 1})
+        ).get_caller_identity()
+    except (ClientError, BotoCoreError) as err:
+        # SSO sessions that have lapsed surface as BotoCoreError subclasses (e.g. TokenRetrievalError).
+        if isinstance(err, (ClientError, NoCredentialsError, ProfileNotFound)):
+            raise _friendly(err, profile) from err
+        raise LLMError(f"AWS credentials could not be used: {err}. {_refresh_hint(profile)}") from err
+
+
 class BedrockLLM:
-    def __init__(self, region: str | None = None) -> None:
-        region = region or boto3.Session().region_name or "us-west-2"
-        # A new client per request, so refreshed credentials are picked up without a restart.
-        self.client = boto3.client(
+    def __init__(self, region: str | None = None, profile: str | None = None) -> None:
+        # profile=None falls back to boto3's chain, which honours the AWS_PROFILE environment variable.
+        try:
+            session = boto3.Session(profile_name=profile)
+        except ProfileNotFound as err:
+            raise _friendly(err, profile) from err
+        region = region or session.region_name or "us-west-2"
+        self.profile = profile
+        # Verify the credentials before any Bedrock call. A new client is built per request,
+        # so refreshed credentials are picked up without a restart.
+        check_credentials(session, region, profile)
+        self.client = session.client(
             "bedrock-runtime",
             region_name=region,
             config=Config(read_timeout=300, retries={"max_attempts": 3, "mode": "standard"}),

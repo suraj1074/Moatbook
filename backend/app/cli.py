@@ -19,7 +19,7 @@ def check_bedrock() -> int:
     spec = settings.models[settings.default_model]
     try:
         text = ""
-        for ev in BedrockLLM(settings.aws_region).stream(
+        for ev in BedrockLLM(settings.aws_region, settings.aws_profile).stream(
             spec.id, [{"text": "Reply with the single word: ok"}], [{"role": "user", "content": [{"text": "ping"}]}], [], 20
         ):
             if ev["type"] == "text_delta":
@@ -44,11 +44,15 @@ def migrate_stock(argv: list[str]) -> int:
     settings = get_settings()
     ws = Workspace(settings.workspace)
     ws.ensure()
+    try:
+        llm = None if "--no-ai" in argv else BedrockLLM(settings.aws_region, settings.aws_profile)
+    except LLMError as exc:
+        print(f"Cannot start: {exc}")
+        return 1
     command, args = default_screener_command()
     mcp = McpBridge(command, args, SCREENER_TOOLS)
     mcp.start()
     try:
-        llm = None if "--no-ai" in argv else BedrockLLM(settings.aws_region)
         report = migrate(ws, symbols[0], llm, settings, mcp, backup="--no-backup" not in argv)
     finally:
         mcp.stop()
