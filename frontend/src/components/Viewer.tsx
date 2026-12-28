@@ -2,6 +2,8 @@ import { Download, Maximize2, MessageSquareQuote, Minimize2, RefreshCw, X } from
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { fileKind, locateLines } from '../lib/lines'
+import { tabLabels } from '../lib/tabs'
+import type { ViewState } from '../lib/tabs'
 import type { Chip, OpenDoc } from '../types'
 import { Markdown } from './Markdown'
 import { QuestionTray } from './QuestionTray'
@@ -21,6 +23,12 @@ const tidyPdfText = (t: string) => t.replace(/(\w)-\n(?=[a-z])/g, '$1').replace(
 
 interface Props {
   doc: OpenDoc | null
+  /** every open tab of this company (doc is the one shown) */
+  tabs: OpenDoc[]
+  onActivate: (path: string) => void
+  onCloseTab: (path: string) => void
+  /** remember where the reader got to in a file */
+  onView: (path: string, patch: ViewState) => void
   /** bumps when a file was changed by the app (e.g. an AI edit) so the open file reloads */
   reloadKey: number
   wide: boolean
@@ -31,7 +39,6 @@ interface Props {
   onAddQuestion: (chip: Omit<Chip, 'id'>) => void
   onRemoveQuestion: (id: string) => void
   onSendQuestions: () => void
-  onClose: () => void
 }
 
 interface Popup {
@@ -42,7 +49,7 @@ interface Popup {
   endPage?: number
 }
 
-export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, onAddQuestion, onRemoveQuestion, onSendQuestions, onClose }: Props) {
+export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, reloadKey, wide, onToggleWide, onCite, questions, onAddQuestion, onRemoveQuestion, onSendQuestions }: Props) {
   const kind = doc ? fileKind(doc.path) : null
   const [content, setContent] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
@@ -90,6 +97,20 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, 
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
+
+  // Put a text tab back where it was left once its content is in (and at the top for a file opened fresh).
+  const restoredFor = useRef('')
+  useEffect(() => {
+    if (loading || error || !doc || (kind !== 'markdown' && kind !== 'text')) return
+    const key = `${doc.path}:${doc.nonce}`
+    if (restoredFor.current === key) return // a reload of the same tab keeps the reader's place
+    const id = requestAnimationFrame(() => {
+      restoredFor.current = key
+      if (bodyRef.current) bodyRef.current.scrollTop = doc.scroll ?? 0
+    })
+    return () => cancelAnimationFrame(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, error, doc?.path, doc?.nonce])
 
   // Hide the popup when the selection goes away.
   useEffect(() => {
@@ -162,8 +183,50 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, 
   }
 
   const name = doc.path.split('/').pop()
+  const labels = tabLabels(tabs)
   return (
     <div className={`viewer ${wide ? 'wide' : ''}`} ref={wrapRef}>
+      <div className="tabs" role="tablist">
+        {tabs.map((t) => {
+          const on = t.path === doc.path
+          return (
+            <div
+              key={t.path}
+              role="tab"
+              aria-selected={on}
+              tabIndex={0}
+              className={`tab ${on ? 'on' : ''}`}
+              title={t.path}
+              onClick={() => onActivate(t.path)}
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+              onAuxClick={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault()
+                  onCloseTab(t.path)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onActivate(t.path)
+                }
+              }}
+            >
+              <span className="tab-name">{labels[t.path]}</span>
+              <button
+                className="tab-x"
+                aria-label={`Close ${labels[t.path]}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onCloseTab(t.path)
+                }}
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
       <div className="panel-head">
         <span className="doc-meta">
           <span className="doc-title" title={doc.path}>{name}</span>
@@ -181,7 +244,7 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, 
         <a className="icon-btn" title="Open raw file" href={api.rawUrl(doc.path)} target="_blank" rel="noreferrer">
           <Download size={14} />
         </a>
-        <button className="icon-btn" title="Close" onClick={onClose}>
+        <button className="icon-btn" title="Close tab" onClick={() => onCloseTab(doc.path)}>
           <X size={15} />
         </button>
       </div>
@@ -189,13 +252,25 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, 
       {kind === 'pdf' && (
         <div className="pdf-body" ref={bodyRef} onMouseUp={onMouseUp} onScrollCapture={() => setPopup(null)}>
           <Suspense fallback={<div className="muted pad">Loading viewer…</div>}>
-            <PdfViewer url={api.rawUrl(doc.path)} page={doc.page} nonce={doc.nonce} />
+            <PdfViewer
+              key={doc.path}
+              url={api.rawUrl(doc.path)}
+              page={doc.page}
+              nonce={doc.nonce}
+              initialZoom={doc.zoom}
+              onView={(patch) => onView(doc.path, patch)}
+            />
           </Suspense>
         </div>
       )}
 
       {(kind === 'markdown' || kind === 'text') && (
-        <div className="doc-body" ref={bodyRef} onMouseUp={onMouseUp} onScroll={() => setPopup(null)}>
+        <div className="doc-body" ref={bodyRef} onMouseUp={onMouseUp}
+          onScroll={(e) => {
+            setPopup(null)
+            onView(doc.path, { scroll: e.currentTarget.scrollTop })
+          }}
+        >
           <div className="doc-inner">
             {loading && <div className="muted pad">Loading…</div>}
             {error && <div className="error-box">{error}</div>}

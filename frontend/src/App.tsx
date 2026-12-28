@@ -7,7 +7,9 @@ import { ChatPanel } from './components/ChatPanel'
 import { Explorer } from './components/Explorer'
 import { Viewer } from './components/Viewer'
 import { stockOf } from './lib/lines'
-import type { Chip, ModelInfo, OpenDoc, TreeNode } from './types'
+import { MAX_TABS, activateTab, closeTab, loadTabs, openTab, saveTabs, setOf, tabKey } from './lib/tabs'
+import type { TabsByStock, ViewState } from './lib/tabs'
+import type { Chip, ModelInfo, TreeNode } from './types'
 
 interface Toast {
   id: number
@@ -19,7 +21,6 @@ const uid = () => Math.random().toString(36).slice(2, 10)
 
 export default function App() {
   const [stocks, setStocks] = useState<TreeNode[]>([])
-  const [doc, setDoc] = useState<OpenDoc | null>(null)
   const [activeStock, setActiveStock] = useState<string | null>(() => localStorage.getItem('activeStock'))
   /** passages with the user's questions, collected while reading, sent to the AI together */
   const [questions, setQuestions] = useState<Chip[]>([])
@@ -33,6 +34,11 @@ export default function App() {
   const [adding, setAdding] = useState(false)
   const [autoSend, setAutoSend] = useState<{ stock: string; text: string } | null>(null)
   const nonce = useRef(0)
+  /** open documents, kept per company so each company has its own tabs */
+  const [tabSets, setTabSets] = useState<TabsByStock>(loadTabs)
+  const tabsRef = useRef(tabSets)
+  /** where each open file was left (page, zoom, scroll); a ref because it changes on every scroll */
+  const views = useRef<Record<string, ViewState>>({})
   const chatPanel = useRef<ImperativePanelHandle>(null)
   const sidePanel = useRef<ImperativePanelHandle>(null)
   const [wide, setWide] = useState(false)
@@ -105,11 +111,46 @@ export default function App() {
     setQuestions([])
   }, [activeStock])
 
-  const openFile = useCallback((path: string, page?: number) => {
-    setDoc({ path, page, nonce: ++nonce.current })
-    const s = stockOf(path)
-    if (s) setActiveStock(s)
+  const commitTabs = useCallback((next: TabsByStock) => {
+    if (next === tabsRef.current) return
+    tabsRef.current = next
+    setTabSets(next)
+    saveTabs(next)
   }, [])
+  const reportEvicted = useCallback(
+    (paths: string[]) => {
+      if (paths.length) toast(`Closed ${paths.map((p) => p.split('/').pop()).join(', ')} to stay within ${MAX_TABS} tabs`)
+    },
+    [toast],
+  )
+  /** open a file in its company's tab strip and show it (a page jumps there) */
+  const openFile = useCallback(
+    (path: string, page?: number) => {
+      if (page !== undefined) views.current[path] = { ...views.current[path], page, scroll: undefined }
+      const res = openTab(tabsRef.current, path, { page, focus: true, nonce: ++nonce.current, view: views.current[path] })
+      commitTabs(res.sets)
+      reportEvicted(res.evicted)
+      const s = stockOf(path)
+      if (s) setActiveStock(s)
+    },
+    [commitTabs, reportEvicted],
+  )
+  /** add a file as a tab without taking the view away from what is being read */
+  const openInBackground = useCallback(
+    (path: string) => {
+      const res = openTab(tabsRef.current, path, { focus: false, nonce: ++nonce.current })
+      commitTabs(res.sets)
+      reportEvicted(res.evicted)
+    },
+    [commitTabs, reportEvicted],
+  )
+  const showTab = (path: string) => commitTabs(activateTab(tabsRef.current, tabKey(path), path, ++nonce.current, views.current[path]))
+  const closeDocTab = (path: string) => {
+    commitTabs(closeTab(tabsRef.current, tabKey(path), path, (p) => views.current[p], ++nonce.current))
+    delete views.current[path]
+  }
+  const tabSet = setOf(tabSets, activeStock)
+  const doc = tabSet.tabs.find((t) => t.path === tabSet.active) ?? null
 
   const createStock = async (symbol: string, name: string | undefined, runFirstLook: boolean) => {
     const created = await api.createStock(symbol, name)
@@ -209,8 +250,8 @@ export default function App() {
             onFileEdited={(path, open) => {
               void refresh()
               setReloadKey((k) => k + 1)
-              // Show the result of the first edit of a reply (or a first-look report); later edits just refresh.
-              if (open) setDoc((cur) => (cur?.path === path ? cur : { path, nonce: ++nonce.current }))
+              // The first edit of a reply (or a first-look report) gets a tab, without pulling you off the page you are reading.
+              if (open) openInBackground(path)
             }}
             autoSend={autoSend}
             onAutoSent={() => setAutoSend(null)}
@@ -222,6 +263,12 @@ export default function App() {
         <Panel defaultSize={38} minSize={20} order={3}>
           <Viewer
             doc={doc}
+            tabs={tabSet.tabs}
+            onActivate={showTab}
+            onCloseTab={closeDocTab}
+            onView={(path, patch) => {
+              views.current[path] = { ...views.current[path], ...patch }
+            }}
             wide={wide}
             onToggleWide={toggleWide}
             reloadKey={reloadKey}
@@ -230,7 +277,6 @@ export default function App() {
             onAddQuestion={addQuestion}
             onRemoveQuestion={(id) => setQuestions((q) => q.filter((x) => x.id !== id))}
             onSendQuestions={sendQuestions}
-            onClose={() => setDoc(null)}
           />
         </Panel>
       </PanelGroup>

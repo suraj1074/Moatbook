@@ -92,6 +92,7 @@ documents from the chat, so the written text can differ slightly from what it sh
 
 ## Using the chat and the viewer
 
+- **Tabs:** every file you open (including chat citations) gets a tab above the viewer. Each company has its own tabs, remembered between sessions, up to 8 (the least recently used closes when you open a ninth). A tab remembers its page, zoom and scroll position. Close one with its x or a middle-click. Files the AI writes open in a background tab, so your reading place is not taken away.
 - **Ask AI:** select text in a markdown or PDF document, click *Ask AI* and type your question about that passage. It goes onto a list under the document
   (with a cross to cancel any of them). Keep reading and add more, then press **Send N questions** to give the AI all of them in one message. Each answer
   is headed by its question and cites the passage. The list can span several documents of the same company.

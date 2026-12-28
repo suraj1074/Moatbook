@@ -13,19 +13,23 @@ interface Props {
   /** page to scroll to when the document opens or `nonce` changes */
   page?: number
   nonce: number
+  /** zoom to start with (a tab that was left zoomed) */
+  initialZoom?: number
+  /** reports the page and zoom the reader has reached, so a tab can be reopened there */
+  onView?: (patch: { page?: number; zoom?: number }) => void
 }
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3
 const GAP = 12
 
-export default function PdfViewer({ url, page, nonce }: Props) {
+export default function PdfViewer({ url, page, nonce, initialZoom, onView }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [base, setBase] = useState<{ w: number; h: number } | null>(null)
   const [width, setWidth] = useState(0)
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(initialZoom ?? 1)
   const [current, setCurrent] = useState(1)
   const [goto, setGoto] = useState('')
   const currentRef = useRef(1)
@@ -77,6 +81,11 @@ export default function PdfViewer({ url, page, nonce }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, page, nonce, scale > 0])
 
+  useEffect(() => {
+    if (zoom !== (initialZoom ?? 1)) onView?.({ zoom })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom])
+
   // Keep the position when zooming.
   const prevScale = useRef(0)
   useEffect(() => {
@@ -97,6 +106,7 @@ export default function PdfViewer({ url, page, nonce }: Props) {
         if (n !== currentRef.current) {
           currentRef.current = n
           setCurrent(n)
+          onView?.({ page: n })
         }
         return
       }
