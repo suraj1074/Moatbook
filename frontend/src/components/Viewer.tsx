@@ -4,6 +4,8 @@ import { api } from '../api'
 import { fileKind, locateLines } from '../lib/lines'
 import type { Chip, OpenDoc } from '../types'
 import { Markdown } from './Markdown'
+import { QuestionTray } from './QuestionTray'
+import type { Passage } from './QuestionTray'
 
 // pdf.js is large; load it only when a PDF is opened.
 const PdfViewer = lazy(() => import('./PdfViewer'))
@@ -25,7 +27,10 @@ interface Props {
   onToggleWide: () => void
   /** open a cited file (and page) */
   onCite: (path: string, page?: number) => void
-  onAddChip: (chip: Omit<Chip, 'id'>) => void
+  questions: Chip[]
+  onAddQuestion: (chip: Omit<Chip, 'id'>) => void
+  onRemoveQuestion: (id: string) => void
+  onSendQuestions: () => void
   onClose: () => void
 }
 
@@ -37,12 +42,14 @@ interface Popup {
   endPage?: number
 }
 
-export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, onAddChip, onClose }: Props) {
+export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, questions, onAddQuestion, onRemoveQuestion, onSendQuestions, onClose }: Props) {
   const kind = doc ? fileKind(doc.path) : null
   const [content, setContent] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [popup, setPopup] = useState<Popup | null>(null)
+  /** the passage being asked about; kept apart from the popup because clicking the question box drops the text selection */
+  const [draft, setDraft] = useState<Passage | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const path = doc?.path
@@ -66,6 +73,7 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, onAddChip, 
 
   useEffect(() => {
     setPopup(null)
+    setDraft(null)
     setContent('')
     setError(null)
     void load(true)
@@ -114,22 +122,31 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, onAddChip, 
     })
   }
 
-  const addSelection = () => {
+  const startQuestion = () => {
     if (!popup || !doc) return
     if (kind === 'pdf') {
-      onAddChip({ file: doc.path, text: popup.text.slice(0, 8000), page: popup.page ?? null, end_page: popup.endPage ?? null })
+      setDraft({ file: doc.path, text: popup.text.slice(0, 8000), page: popup.page ?? null, end_page: popup.endPage ?? null })
     } else {
       const lines = locateLines(content, popup.text)
-      onAddChip({
-        file: doc.path,
-        text: popup.text.slice(0, 8000),
-        start_line: lines?.start ?? null,
-        end_line: lines?.end ?? null,
-      })
+      setDraft({ file: doc.path, text: popup.text.slice(0, 8000), start_line: lines?.start ?? null, end_line: lines?.end ?? null })
     }
     window.getSelection()?.removeAllRanges()
     setPopup(null)
   }
+
+  const tray = (
+    <QuestionTray
+      draft={draft}
+      questions={questions}
+      onAdd={(passage, question) => {
+        onAddQuestion({ ...passage, question })
+        setDraft(null)
+      }}
+      onCancelDraft={() => setDraft(null)}
+      onRemove={onRemoveQuestion}
+      onSend={onSendQuestions}
+    />
+  )
 
   if (!doc) {
     return (
@@ -137,8 +154,9 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, onAddChip, 
         <div className="panel-head"><span className="head-title">Document</span></div>
         <div className="empty center">
           <p style={{ color: 'var(--text-2)', fontWeight: 600, marginBottom: 4 }}>Nothing open</p>
-          <p>Open a file from the left. Select text in it and choose “Ask AI” to send the passage to the chat.</p>
+          <p>Open a file from the left. Select text in it and choose “Ask AI” to note a question about that passage.</p>
         </div>
+        {tray}
       </div>
     )
   }
@@ -194,12 +212,14 @@ export function Viewer({ doc, reloadKey, wide, onToggleWide, onCite, onAddChip, 
         </div>
       )}
 
+      {tray}
+
       {popup && (
         <button
           className="selection-popup"
           style={{ left: popup.x, top: popup.y }}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={addSelection}
+          onClick={startQuestion}
         >
           <MessageSquareQuote size={14} /> Ask AI
         </button>

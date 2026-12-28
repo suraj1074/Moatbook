@@ -15,6 +15,8 @@ export interface Chip {
   end_line?: number | null
   page?: number | null
   end_page?: number | null
+  /** the user's own question about this passage */
+  question?: string
 }
 
 export interface ToolStep {

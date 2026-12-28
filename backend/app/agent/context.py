@@ -53,7 +53,8 @@ def _render_chips(chips: list[Chip]) -> str:
             loc = f' page="{c.page}-{c.end_page}"' if c.end_page and c.end_page != c.page else f' page="{c.page}"'
         else:
             loc = ""
-        parts.append(f'<quote file="{c.file}"{loc}>\n{c.text}\n</quote>')
+        question = f"\n<question>{c.question.strip()}</question>" if c.question and c.question.strip() else ""
+        parts.append(f'<quote file="{c.file}"{loc}>\n{c.text}\n</quote>{question}')
     return "<quoted_selections>\n" + "\n".join(parts) + "\n</quoted_selections>"
 
 

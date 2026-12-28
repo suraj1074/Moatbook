@@ -14,12 +14,13 @@ class Chip(BaseModel):
     end_line: int | None = None
     page: int | None = None
     end_page: int | None = None
+    question: str | None = Field(default=None, max_length=4_000)
 
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(max_length=200_000)
-    chips: list[Chip] = Field(default_factory=list, max_length=10)
+    chips: list[Chip] = Field(default_factory=list, max_length=20)
 
 
 class ChatContext(BaseModel):

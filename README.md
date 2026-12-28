@@ -6,7 +6,7 @@ citation is a link.
 
 ```
 ┌─ Companies ───┬─ Chat (Claude) ───────────────┬─ Document ────────────┐
-│ ▾ HDFCBANK    │ quoted selection chip         │ tracking.md / AR.pdf  │
+│ ▾ HDFCBANK    │ quoted passages + questions   │ tracking.md / AR.pdf  │
 │   thesis.md   │ answer with [file p.N] links  │ select text → Ask AI  │
 │   tracking.md │ tool steps (what it read)     │ (PDF text selection   │
 │   financials/ │ diffs of files it wrote       │  works, with pages)   │
@@ -89,7 +89,10 @@ documents from the chat, so the written text can differ slightly from what it sh
 
 ## Using the chat and the viewer
 
-- **Ask AI:** select text in a markdown or PDF document and click *Ask AI*. The quote joins your next message with its file, lines or pages.
+- **Ask AI:** select text in a markdown or PDF document, click *Ask AI* and type your question about that passage. It goes onto a list under the document
+  (with a cross to cancel any of them). Keep reading and add more, then press **Send N questions** to give the AI all of them in one message. Each answer
+  is headed by its question and cites the passage. The list can span several documents of the same company.
+- **Sidebar:** the button next to refresh (or Ctrl/Cmd+B) hides the company list; the same shortcut, or the button at the left of the chat header, brings it back.
 - **Citations:** `[stocks/X/sources/file.pdf p.45]` opens that PDF at the page; a list like `p.5,9` gives one link per page.
 - **Widen:** the button at the top right of the document hides the chat, so wide tables (key items) fit.
 - **Models:** Claude Sonnet 5.5 by default; Haiku 5.5 (fast) and Opus 5.5 (deep) in the dropdown. IDs are in `backend/app/config.py`.

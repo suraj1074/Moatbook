@@ -6,6 +6,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  PanelLeftClose,
   Plus,
   RefreshCw,
   TrendingUp,
@@ -26,6 +27,7 @@ interface Props {
   onAddCompany: () => void
   onUpload: (dir: string, files: File[]) => Promise<void>
   dataStatus: string
+  onCollapse: () => void
 }
 
 const EXPANDED_KEY = 'explorer.expanded.v1'
@@ -53,7 +55,7 @@ const statusLabel = (s: string) =>
   s === 'ready' ? 'Screener data ready' : s === 'starting' ? 'Screener data starting…' : s === 'disabled' ? 'Screener data off' : 'Screener data unavailable'
 
 export function Explorer({
-  stocks, openPath, activeStock, onOpenFile, onSelectStock, onRefresh, onAddCompany, onUpload, dataStatus,
+  stocks, openPath, activeStock, onOpenFile, onSelectStock, onRefresh, onAddCompany, onUpload, dataStatus, onCollapse,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(loadExpanded)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
@@ -161,6 +163,9 @@ export function Explorer({
         <span className="spacer" />
         <button className="icon-btn" title="Refresh (picks up files you copied in on disk)" onClick={onRefresh}>
           <RefreshCw size={15} />
+        </button>
+        <button className="icon-btn" title="Hide the sidebar (Ctrl/Cmd+B)" onClick={onCollapse}>
+          <PanelLeftClose size={15} />
         </button>
       </div>
 

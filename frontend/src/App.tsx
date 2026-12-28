@@ -21,17 +21,20 @@ export default function App() {
   const [stocks, setStocks] = useState<TreeNode[]>([])
   const [doc, setDoc] = useState<OpenDoc | null>(null)
   const [activeStock, setActiveStock] = useState<string | null>(() => localStorage.getItem('activeStock'))
-  const [chips, setChips] = useState<Chip[]>([])
+  /** passages with the user's questions, collected while reading, sent to the AI together */
+  const [questions, setQuestions] = useState<Chip[]>([])
+  const [batch, setBatch] = useState<{ n: number; chips: Chip[] } | null>(null)
+  const [sideCollapsed, setSideCollapsed] = useState(false)
   const [models, setModels] = useState<ModelInfo[]>([])
   const [model, setModel] = useState<string>(() => localStorage.getItem('model') ?? '')
   const [toasts, setToasts] = useState<Toast[]>([])
-  const [focusSignal, setFocusSignal] = useState(0)
   const [dataStatus, setDataStatus] = useState<string>('starting')
   const [reloadKey, setReloadKey] = useState(0)
   const [adding, setAdding] = useState(false)
   const [autoSend, setAutoSend] = useState<{ stock: string; text: string } | null>(null)
   const nonce = useRef(0)
   const chatPanel = useRef<ImperativePanelHandle>(null)
+  const sidePanel = useRef<ImperativePanelHandle>(null)
   const [wide, setWide] = useState(false)
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
@@ -74,6 +77,10 @@ export default function App() {
         e.preventDefault()
         setAdding(true)
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        toggleSide()
+      }
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('focus', onFocus)
@@ -95,7 +102,7 @@ export default function App() {
 
   useEffect(() => {
     if (activeStock) localStorage.setItem('activeStock', activeStock)
-    setChips([])
+    setQuestions([])
   }, [activeStock])
 
   const openFile = useCallback((path: string, page?: number) => {
@@ -138,6 +145,11 @@ export default function App() {
     }
   }
 
+  const toggleSide = () => {
+    if (sidePanel.current?.isCollapsed()) sidePanel.current.expand()
+    else sidePanel.current?.collapse()
+  }
+
   const toggleWide = () => {
     if (chatPanel.current?.isCollapsed()) chatPanel.current.expand()
     else chatPanel.current?.collapse()
@@ -151,15 +163,18 @@ export default function App() {
     if (chatPanel.current?.isCollapsed()) chatPanel.current.expand()
   }, [])
 
-  const addChip = (c: Omit<Chip, 'id'>) => {
-    setChips((prev) => [...prev, { ...c, id: uid() }])
-    setFocusSignal((n) => n + 1)
+  const addQuestion = (c: Omit<Chip, 'id'>) => setQuestions((prev) => [...prev, { ...c, id: uid() }])
+
+  const sendQuestions = () => {
+    if (questions.length === 0) return
+    if (chatPanel.current?.isCollapsed()) chatPanel.current.expand()
+    setBatch({ n: ++nonce.current, chips: questions })
   }
 
   return (
     <div className="app">
       <PanelGroup direction="horizontal" autoSaveId="stock-layout-v1">
-        <Panel defaultSize={20} minSize={13} maxSize={35} order={1}>
+        <Panel ref={sidePanel} defaultSize={20} minSize={13} maxSize={35} order={1} collapsible collapsedSize={0} onCollapse={() => setSideCollapsed(true)} onExpand={() => setSideCollapsed(false)}>
           <Explorer
             stocks={stocks}
             openPath={doc?.path ?? null}
@@ -170,6 +185,7 @@ export default function App() {
             onAddCompany={() => setAdding(true)}
             onUpload={upload}
             dataStatus={dataStatus}
+            onCollapse={toggleSide}
           />
         </Panel>
         <PanelResizeHandle className="handle" />
@@ -180,9 +196,14 @@ export default function App() {
             models={models}
             model={model}
             onModel={setModel}
-            chips={chips}
-            onRemoveChip={(id) => setChips((c) => c.filter((x) => x.id !== id))}
-            onClearChips={() => setChips([])}
+            batch={batch}
+            onBatchSent={() => {
+              setQuestions([])
+              setBatch(null)
+            }}
+            onBatchRejected={() => setBatch(null)}
+            sideCollapsed={sideCollapsed}
+            onExpandSide={toggleSide}
             onCite={openFile}
             onFilesChanged={() => void refresh()}
             onFileEdited={(path, open) => {
@@ -195,12 +216,22 @@ export default function App() {
             onAutoSent={() => setAutoSend(null)}
             hasFirstLook={hasFirstLook}
             onAddCompany={() => setAdding(true)}
-            focusSignal={focusSignal}
           />
         </Panel>
         <PanelResizeHandle className="handle" />
         <Panel defaultSize={38} minSize={20} order={3}>
-          <Viewer doc={doc} wide={wide} onToggleWide={toggleWide} reloadKey={reloadKey} onCite={openFile} onAddChip={addChip} onClose={() => setDoc(null)} />
+          <Viewer
+            doc={doc}
+            wide={wide}
+            onToggleWide={toggleWide}
+            reloadKey={reloadKey}
+            onCite={openFile}
+            questions={questions}
+            onAddQuestion={addQuestion}
+            onRemoveQuestion={(id) => setQuestions((q) => q.filter((x) => x.id !== id))}
+            onSendQuestions={sendQuestions}
+            onClose={() => setDoc(null)}
+          />
         </Panel>
       </PanelGroup>
 

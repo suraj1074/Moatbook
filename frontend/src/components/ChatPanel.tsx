@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUp, FileText, Plus, Quote, Sparkles, Square, X } from 'lucide-react'
+import { AlertTriangle, ArrowUp, FileText, PanelLeftOpen, Plus, Quote, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { api, streamChat } from '../api'
@@ -17,9 +17,12 @@ interface Props {
   models: ModelInfo[]
   model: string
   onModel: (key: string) => void
-  chips: Chip[]
-  onRemoveChip: (id: string) => void
-  onClearChips: () => void
+  /** questions collected in the viewer, handed over to be sent as one message */
+  batch: { n: number; chips: Chip[] } | null
+  onBatchSent: () => void
+  onBatchRejected: () => void
+  sideCollapsed: boolean
+  onExpandSide: () => void
   onCite: (path: string, page?: number) => void
   onFilesChanged: () => void
   onFileEdited: (path: string, open: boolean) => void
@@ -27,7 +30,6 @@ interface Props {
   onAutoSent: () => void
   hasFirstLook: boolean
   onAddCompany: () => void
-  focusSignal: number
 }
 
 const GENERAL = '_general'
@@ -48,7 +50,7 @@ function loadActive(): Record<string, string> {
 }
 
 export function ChatPanel({
-  stock, openFile, models, model, onModel, chips, onRemoveChip, onClearChips, onCite, onFilesChanged, onFileEdited, autoSend, onAutoSent, hasFirstLook, onAddCompany, focusSignal,
+  stock, openFile, models, model, onModel, batch, onBatchSent, onBatchRejected, sideCollapsed, onExpandSide, onCite, onFilesChanged, onFileEdited, autoSend, onAutoSent, hasFirstLook, onAddCompany,
 }: Props) {
   // Messages of every chat opened in this session, by chat id (or "draft:<company>" for a chat not started yet).
   // Kept in a ref so a streaming reply can keep filling its chat even if you switch to another one.
@@ -125,9 +127,6 @@ export function ChatPanel({
     }
   }, [key, refreshList, loadChat, setActive])
 
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [focusSignal])
 
   // Keep the newest text in view unless the user scrolled up.
   useEffect(() => {
@@ -141,14 +140,19 @@ export function ChatPanel({
     [mutate],
   )
 
-  const send = async (override?: string, opts: { newChat?: boolean } = {}) => {
+  const send = async (override?: string, opts: { newChat?: boolean; chips?: Chip[]; onAccepted?: () => void; onRefused?: () => void } = {}) => {
+    const chips = opts.chips ?? []
     const text = (override ?? input).trim()
     if (!text && chips.length === 0) return
     const sendKey = key
     let chatId = opts.newChat ? draftId(sendKey) : activeId
-    if (busyIds.has(chatId)) return
-
-    const userMsg: ChatMessage = { id: uid(), role: 'user', text: text || 'Analyse the quoted passage.', chips }
+    if (busyIds.has(chatId)) {
+      opts.onRefused?.()
+      return
+    }
+    opts.onAccepted?.()
+    const defaultText = chips.length > 1 ? 'Answer each of my questions about the quoted passages.' : 'Answer my question about the quoted passage.'
+    const userMsg: ChatMessage = { id: uid(), role: 'user', text: text || defaultText, chips }
     const asstId = uid()
     const asst: ChatMessage = { id: asstId, role: 'assistant', text: '', steps: [], streaming: true, startedAt: Date.now(), lastEventAt: Date.now() }
     const prior = opts.newChat ? [] : (mem.current[chatId] ?? [])
@@ -156,7 +160,7 @@ export function ChatPanel({
     // A chat is created in the workspace when its first message is sent.
     if (isDraft(chatId)) {
       try {
-        const created = await api.createChat(sendKey, titleFor(userMsg.text))
+        const created = await api.createChat(sendKey, titleFor(text || chips[0]?.question || userMsg.text))
         delete mem.current[chatId]
         chatId = created.id
         mem.current[chatId] = []
@@ -172,7 +176,6 @@ export function ChatPanel({
     mutate(chatId, () => [...prior, userMsg, asst])
     if (!isDraft(chatId)) void api.saveChat(sendKey, chatId, { messages: forSaving([...prior, userMsg]) }).catch(() => undefined)
     if (override === undefined) setInput('')
-    onClearChips()
     setBusyIds((p) => new Set(p).add(chatId))
     let editsInReply = 0
     const ctrl = new AbortController()
@@ -276,6 +279,20 @@ export function ChatPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend, stock])
 
+  // Questions collected while reading arrive here as one batch.
+  useEffect(() => {
+    if (!batch) return
+    void send('', {
+      chips: batch.chips,
+      onAccepted: onBatchSent,
+      onRefused: () => {
+        setNotice('The AI is still answering in this chat. Send your questions again when it finishes, or start a new chat.')
+        onBatchRejected()
+      },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batch])
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
@@ -340,6 +357,11 @@ export function ChatPanel({
   return (
     <div className="chat">
       <div className="panel-head">
+        {sideCollapsed && (
+          <button className="icon-btn" title="Show the sidebar (Ctrl/Cmd+B)" onClick={onExpandSide}>
+            <PanelLeftOpen size={16} />
+          </button>
+        )}
         {stock && <Avatar symbol={stock} />}
         <span className="head-title">{stock ?? 'Chat'}</span>
         <ChatSwitcher
@@ -414,6 +436,7 @@ export function ChatPanel({
                             <Quote size={11} /> {chipLabel(c)}
                           </div>
                           <div className="quote-text">{c.text}</div>
+                          {c.question && <div className="quote-q">{c.question}</div>}
                         </div>
                       ))}
                     </div>
@@ -450,25 +473,11 @@ export function ChatPanel({
 
       <div className="composer">
         <div className="composer-card">
-          {chips.length > 0 && (
-            <div className="chips">
-              {chips.map((c) => (
-                <div key={c.id} className="chip" title={c.text}>
-                  <Quote size={12} />
-                  <span className="chip-label">{chipLabel(c)}</span>
-                  <span className="chip-text">{c.text}</span>
-                  <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => onRemoveChip(c.id)} title="Remove">
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
           <textarea
             ref={inputRef}
             value={input}
             rows={Math.min(Math.max(input.split('\n').length, 2), 8)}
-            placeholder={chips.length ? 'What should I do with the quoted text?' : 'Ask a question, or tell me what to analyse…'}
+            placeholder="Ask a question, or tell me what to analyse…"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
           />
@@ -491,7 +500,7 @@ export function ChatPanel({
                 <Square size={13} fill="currentColor" />
               </button>
             ) : (
-              <button className="send" title="Send" onClick={() => void send()} disabled={!input.trim() && chips.length === 0}>
+              <button className="send" title="Send" onClick={() => void send()} disabled={!input.trim()}>
                 <ArrowUp size={17} />
               </button>
             )}

@@ -264,3 +264,16 @@ def test_history_is_capped_by_size_and_still_starts_with_the_user(ws):
     assert sum(len(m.text) for m in kept) <= 120_000 + 10
     assert [m.text for m in kept][-1] == "three" and len(kept) < len(history)
     assert fit_budget([msg("user", "y" * 150_000)], budget=100)[0].text.startswith("y")   # the newest always stays
+def test_each_quote_carries_its_own_question(ws):
+    ws.create_stock("TCS")
+    chips = [
+        Chip(file="stocks/TCS/sources/a.pdf", text="margin fell", page=4, question="Why did margin fall?"),
+        Chip(file="stocks/TCS/sources/a.pdf", text="capex up", page=9, question="  Is capex one-off?  "),
+        Chip(file="stocks/TCS/sources/a.pdf", text="plain quote", page=11),
+    ]
+    req = ChatRequest(messages=[msg("user", "Answer each question.", chips)], context={"stock": "TCS"})
+    text = build_messages(ws, req)[0]["content"][0]["text"]
+    assert '<quote file="stocks/TCS/sources/a.pdf" page="4">\nmargin fell\n</quote>\n<question>Why did margin fall?</question>' in text
+    assert "<question>Is capex one-off?</question>" in text
+    assert text.count("<question>") == 2                          # the third quote has no question
+    assert text.index("margin fell") < text.index("capex up") < text.index("plain quote")
