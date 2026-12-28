@@ -25,7 +25,7 @@ From get_document_list and the announcements, download up to 5 documents with do
 the two latest earnings-call transcripts, the latest results or investor presentation (look for it in the announcements), and one more if clearly useful \
 (for example the previous annual report). If a download fails, record the exact document under "Data gaps" and move on.
 Read selectively with search_in_file and read_pdf_pages, at most about 12 reads in total, 1 to 3 pages each:
-- annual report: what the business does and how it earns, segment mix, stated strategy, capex plans, risk factors, auditor remarks, related-party dealings
+- annual report: what the business does and how it earns, the industry and competitive position, segment mix, stated strategy, capex plans, risk factors, auditor remarks, related-party dealings (the business and industry pages feed "Company in brief", so read those first)
 - calls and presentation: guidance, margin drivers, demand and order-book commentary, capex, anything management is defensive about
 
 ## Step 3. Analyse before writing
@@ -53,12 +53,19 @@ If a file already has content, never replace it: append a new section headed wit
 ### b) research/first-look-<YYYY-MM-DD>.md
 Sections, in this order. Do not repeat the financial tables; refer to financials/screener.md.
 1. Title and one line: basis, data date, sources used.
-2. **Screening view**: "Worth a deep dive: Yes, Maybe, No, or Not enough data", with 2 to 4 sentences of the main reasons.
-3. **Scorecard** table: Dimension | Rating (Strong, OK, Weak, Unclear) | Evidence. Rows: Growth, Profitability and returns, Cash conversion, Balance sheet, Earnings quality, \
+2. **Company in brief**: written for someone who has never heard of this company, in plain language, with as few numbers as possible. Short paragraphs or bullets, no jargon without a few words of explanation. Cover:
+   - **What it does**: the products or services, who buys them, and why they buy.
+   - **How it makes money**: the main revenue streams and, in words, what drives profit (volume, pricing, mix, a spread, a contract model, and so on).
+   - **Industry**: what the industry is, what drives demand, how it is structured (fragmented, a few big players, regulated), and where this company sits (leader, challenger, niche).
+   - **Main competitors**: 3 to 5 names, from the peers in screener.md and the documents.
+   - **The story so far**: a few lines on how the company got here and what management says it is trying to do next (strategy, expansion, capex).
+   - **Scale in a few numbers**: at most 4 figures, such as latest revenue, profit, market cap, and employees or capacity if the documents give it. Segment mix as rough shares.
+   Draw it from get_company_overview and the annual report, not from memory, and cite the source. If something is not in the data, leave it out instead of guessing.
+3. **Screening view**: "Worth a deep dive: Yes, Maybe, No, or Not enough data", with 2 to 4 sentences of the main reasons.
+4. **Scorecard** table: Dimension | Rating (Strong, OK, Weak, Unclear) | Evidence. Rows: Growth, Profitability and returns, Cash conversion, Balance sheet, Earnings quality, \
 Ownership, Valuation, Business quality and moat, Sentiment and momentum.
-4. **What has to be true** for this to be an attractive investment (3 to 5 statements).
-5. **What the market may already be pricing**: relate the valuation to growth and returns, with the arithmetic and its assumptions shown. No point estimates of intrinsic value.
-6. **Business snapshot**: 5 to 8 lines on what it does, how it earns, segments, scale.
+5. **What has to be true** for this to be an attractive investment (3 to 5 statements).
+6. **What the market may already be pricing**: relate the valuation to growth and returns, with the arithmetic and its assumptions shown. No point estimates of intrinsic value.
 7. **Candidate key items, risks and developments**: the 6 to 10 KPIs worth tracking (with their last four real periods where the data allows), the top risks, and the recent developments. \
 This is the raw material for tracking.md later.
 8. **Red flags and data gaps**: what the checks found, which tools failed, which documents are missing and where to put them (the matching sources/ subfolder).
@@ -75,6 +82,6 @@ Title "<SYMBOL> - Deep-dive agenda". 5 to 8 items ordered by (impact on the inve
 End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in the matching sources/ subfolder).
 
 ## Step 5. Reply
-End with a short reply of at most 12 lines: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \
+End with a short reply of at most 16 lines. Start with the company in 3 to 4 plain lines (what it does, how it earns, the industry, the main competitors), then: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \
 Do not repeat the file contents. Then add the soft ask as the last line: offer to reassess and draft the thesis and tracking from this first look \
 (you will show your assessment and the proposed documents' content in the chat first, and write only after the user says yes).
