@@ -72,9 +72,9 @@ def test_mcp_result_is_returned_and_urls_become_downloadable(session_factory, ws
         s.run("download_document", DL)
     s.run("get_document_list", {"symbol": "POLYCAB"})
     out = s.run("download_document", DL)
-    assert "Saved stocks/POLYCAB/sources/POLYCAB-concall-Oct-2026.pdf" in out
-    assert (ws.root / "stocks/POLYCAB/sources/POLYCAB-concall-Oct-2026.pdf").exists()
-    assert s.changed == ["stocks/POLYCAB/sources/POLYCAB-concall-Oct-2026.pdf"]
+    assert "Saved stocks/POLYCAB/sources/concalls/POLYCAB-concall-Oct-2026.pdf" in out
+    assert (ws.root / "stocks/POLYCAB/sources/concalls/POLYCAB-concall-Oct-2026.pdf").exists()
+    assert s.changed == ["stocks/POLYCAB/sources/concalls/POLYCAB-concall-Oct-2026.pdf"]
 
 
 def test_user_supplied_url_is_allowed(session_factory):
@@ -144,7 +144,7 @@ def test_no_mcp_means_screener_tools_are_unknown(session_factory):
 def test_agent_downloads_then_reads_and_reports_new_files(ws, settings, session_factory, make_pdf, tmp_path):
     mcp = FakeMcp({"get_document_list": json.dumps({"status": "ok", "data": {"earnings_calls": [{"url": DOC_URL}]}})})
     pdf_bytes = pdf_file(make_pdf, tmp_path)
-    target = "stocks/POLYCAB/sources/POLYCAB-concall-Oct-2026.pdf"
+    target = "stocks/POLYCAB/sources/concalls/POLYCAB-concall-Oct-2026.pdf"
     llm = FakeLLM([
         [{"toolUse": {"toolUseId": "1", "name": "get_document_list", "input": {"symbol": "POLYCAB"}}}],
         [{"toolUse": {"toolUseId": "2", "name": "download_document", "input": DL}}],

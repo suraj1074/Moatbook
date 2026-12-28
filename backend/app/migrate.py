@@ -24,9 +24,23 @@ from app.financials import refresh
 from app.llm.bedrock import LLM
 from app.mcp_bridge import McpBridge
 from app.schemas import ChatMessage, ChatRequest
-from app.workspace import STOCK_SUBFOLDERS, Workspace
+from app.workspace import DEFAULT_SOURCE_FOLDER, SOURCE_FOLDERS, STOCK_SUBFOLDERS, Workspace
 
-DOC_FOLDERS = ("calls", "filings", "presentations")
+# old folder -> where its files go now. filings/ held a mix, so its files are sorted by name afterwards.
+DOC_FOLDERS = {"calls": "sources/concalls", "presentations": "sources/presentations", "filings": "sources"}
+# One-off sorting of existing files by the tag in their name (the app's own downloads carry one). Used only by migration.
+SOURCE_PATTERNS = (
+    ("concalls", re.compile(r"concall|con-call|transcript|earnings[-_ ]call")),
+    ("presentations", re.compile(r"presentation|investor[-_ ]pres|(^|[-_ ])ppt")),
+    ("announcements", re.compile(r"announcement")),
+    ("annual-reports", re.compile(r"annual|(^|[-_ ])ar([-_ .]|$)")),
+)
+def source_folder_for(name: str) -> str:
+    low = name.lower()
+    for folder, pattern in SOURCE_PATTERNS:
+        if pattern.search(low):
+            return folder
+    return DEFAULT_SOURCE_FOLDER
 LOOSE_FOLDERS = ("data", "journal")
 
 
@@ -80,12 +94,53 @@ def _move_all(src_dir: Path, dest_dir: Path, report: Report, base: Path) -> None
 def citation_rewrites(symbol: str) -> list[tuple[re.Pattern, str]]:
     s = re.escape(f"stocks/{symbol}")
     return [
-        (re.compile(rf"{s}/(?:calls|filings|presentations)/"), f"stocks/{symbol}/sources/"),
+        (re.compile(rf"{s}/calls/"), f"stocks/{symbol}/sources/concalls/"),
+        (re.compile(rf"{s}/presentations/"), f"stocks/{symbol}/sources/presentations/"),
+        (re.compile(rf"{s}/filings/"), f"stocks/{symbol}/sources/"),
         (re.compile(rf"{s}/(hypotheses\.md|deep-dives\.md)"), rf"stocks/{symbol}/research/\1"),
         (re.compile(rf"{s}/thesis-versions/"), f"stocks/{symbol}/archived_thesis/"),
     ]
 
 
+def sort_sources(base: Path, symbol: str, report: Report, root: Path) -> list[tuple[re.Pattern, str]]:
+    """File loose documents in sources/ into its type folders. Returns the citation fixes for the files it moved."""
+    sources = base / "sources"
+    for sub in SOURCE_FOLDERS:
+        (sources / sub).mkdir(parents=True, exist_ok=True)
+    fixes: list[tuple[re.Pattern, str]] = []
+    for f in sorted(p for p in sources.iterdir() if p.is_file() and not p.name.startswith(".")):
+        sub = source_folder_for(f.name)
+        target = _unique(sources / sub / f.name)
+        shutil.move(str(f), target)
+        report.moved.append(f"{f.relative_to(root)} -> {target.relative_to(root)}")
+        if sub == DEFAULT_SOURCE_FOLDER:
+            report.notes.append(f"{f.name} was not recognised as a call, report, deck or announcement; it is in sources/{sub}/")
+        fixes.append((re.compile(rf"stocks/{re.escape(symbol)}/sources/{re.escape(f.name)}(?![\w-])"), f"stocks/{symbol}/sources/{sub}/{target.name}"))
+    return fixes
+def rewrite_citations(ws: Workspace, base: Path, symbol: str, rules: list[tuple[re.Pattern, str]], report: Report) -> None:
+    """Apply path fixes to every markdown file of the company and to its saved chats."""
+    files = [md for md in sorted(base.rglob("*.md")) if not any(part.startswith(".") for part in md.relative_to(base).parts)]
+    chats = ws.root / ".chats" / symbol
+    if chats.is_dir():
+        files += sorted(chats.glob("*.json"))
+    for f in files:
+        text = f.read_text(encoding="utf-8", errors="replace")
+        new = text
+        for pattern, repl in rules:
+            new = pattern.sub(repl, new)
+        if new != text:
+            write_atomic(f, new)
+            report.rewritten.append(str(f.relative_to(ws.root)))
+def organise_sources(ws: Workspace, symbol: str) -> Report:
+    """For a company already in the current layout: file its loose documents into the type folders and fix citations."""
+    symbol = ws.valid_stock(symbol) or ""
+    if not symbol:
+        raise ValueError("Unknown stock")
+    base = ws.root / "stocks" / symbol
+    report = Report(symbol)
+    rules = sort_sources(base, symbol, report, ws.root)
+    rewrite_citations(ws, base, symbol, rules, report)
+    return report
 def restructure(ws: Workspace, symbol: str) -> Report:
     """Move files into the new folders and fix cited paths. Idempotent: running it again changes nothing."""
     symbol = ws.valid_stock(symbol) or ""
@@ -96,9 +151,10 @@ def restructure(ws: Workspace, symbol: str) -> Report:
     for sub in STOCK_SUBFOLDERS:
         (base / sub).mkdir(exist_ok=True)
 
-    for name in DOC_FOLDERS:
+    for name, dest in DOC_FOLDERS.items():
         if (base / name).is_dir():
-            _move_all(base / name, base / "sources", report, ws.root)
+            _move_all(base / name, base / dest, report, ws.root)
+    rules_for_files = sort_sources(base, symbol, report, ws.root)
     for name in LOOSE_FOLDERS:
         d = base / name
         if d.is_dir():
@@ -123,17 +179,7 @@ def restructure(ws: Workspace, symbol: str) -> Report:
             old_versions.rename(target)
             report.moved.append("thesis-versions/ -> archived_thesis/")
 
-    rules = citation_rewrites(symbol)
-    for md in sorted(base.rglob("*.md")):
-        if any(part.startswith(".") for part in md.relative_to(base).parts):
-            continue
-        text = md.read_text(encoding="utf-8", errors="replace")
-        new = text
-        for pattern, repl in rules:
-            new = pattern.sub(repl, new)
-        if new != text:
-            write_atomic(md, new)
-            report.rewritten.append(str(md.relative_to(ws.root)))
+    rewrite_citations(ws, base, symbol, citation_rewrites(symbol) + rules_for_files, report)
     return report
 
 

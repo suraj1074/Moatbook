@@ -24,13 +24,13 @@ USER_AGENT = (
     "Chrome/124.0 Safari/537.36"
 )
 
-# kind -> (stock sub-folder, file-name tag). Every original document lives in sources/.
+# kind -> (stock sub-folder, file-name tag). Every original document lives in sources/<type>/.
 KINDS: dict[str, tuple[str, str]] = {
-    "annual_report": ("sources", "AR"),
-    "earnings_call": ("sources", "concall"),
-    "presentation": ("sources", "presentation"),
-    "announcement": ("sources", "announcement"),
-    "other": ("sources", "doc"),
+    "annual_report": ("sources/annual-reports", "AR"),
+    "earnings_call": ("sources/concalls", "concall"),
+    "presentation": ("sources/presentations", "presentation"),
+    "announcement": ("sources/announcements", "announcement"),
+    "other": ("sources/other", "doc"),
 }
 
 

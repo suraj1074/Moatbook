@@ -56,8 +56,28 @@ def migrate_stock(argv: list[str]) -> int:
     return 0
 
 
+def organise(argv: list[str]) -> int:
+    """python -m app.cli organise SYMBOL [--no-backup]: file a company's loose documents into sources/<type>/."""
+    from app.migrate import backup_workspace, organise_sources
+    symbols = [a for a in argv if not a.startswith("--")]
+    if len(symbols) != 1:
+        print("usage: organise SYMBOL [--no-backup]")
+        return 2
+    ws = Workspace(get_settings().workspace)
+    ws.ensure()
+    report = organise_sources(ws, symbols[0]) if "--no-backup" in argv else None
+    if report is None:
+        backup = backup_workspace(ws)
+        report = organise_sources(ws, symbols[0])
+        report.backup = str(backup)
+    print(report.text())
+    for line in report.moved:
+        print(f"  {line}")
+    return 0
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "migrate":
         sys.exit(migrate_stock(sys.argv[2:]))
-    sys.exit({"init-workspace": init_workspace, "check-bedrock": check_bedrock}.get(cmd, lambda: print("usage: init-workspace | check-bedrock | migrate SYMBOL") or 2)())
+    if cmd == "organise":
+        sys.exit(organise(sys.argv[2:]))
+    sys.exit({"init-workspace": init_workspace, "check-bedrock": check_bedrock}.get(cmd, lambda: print("usage: init-workspace | check-bedrock | migrate SYMBOL | organise SYMBOL") or 2)())

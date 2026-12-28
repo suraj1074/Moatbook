@@ -46,7 +46,8 @@ workspace/stocks/<SYMBOL>/
   financials/
     screener.md        raw Screener data in Screener's layout, written by the app
     custom-ratios.md   ratios that suit this company, written by the AI
-  sources/             original documents: annual reports, call transcripts, presentations, filings
+  sources/             original documents, filed by type
+    annual-reports/  concalls/  presentations/  announcements/  other/
   research/            rough work: first look, hypotheses, deep-dive agenda, deep-dive notes
   archived_thesis/     older thesis versions (created only when a new version starts)
 ```
@@ -58,7 +59,7 @@ workspace/stocks/<SYMBOL>/
 | `financials/screener.md` | Top ratios, 8 quarters, 10 years of P&L, balance sheet, cash flows, ratios, shareholding and peers, with Screener's own row labels. Written by code from the data tools; the AI never retypes the numbers. Rows the tool computes itself (growth, free cash flow) are left out and belong in `custom-ratios.md`. |
 | `research/` | `first-look-<date>.md`, `hypotheses.md`, `deep-dives.md`. Nothing here reaches thesis or tracking unless you approve it. |
 
-**Adding documents:** drag files onto a company (they go to `sources/`), or copy them into `stocks/<SYMBOL>/sources/` and refresh.
+**Adding documents:** drag a file onto the `sources/` subfolder it belongs in (for example `concalls/`), or copy it there on disk and refresh. Files dropped on a company or on `sources/` itself land in `sources/other/`; the app does not guess the type from the file name, so move them yourself if you want them filed. Documents the AI downloads are filed by type automatically.
 Supported: PDF, MD, TXT, CSV, JSON (readable by the AI) and XLSX, XLS, DOCX, PPTX, HTML (stored only).
 
 ## First-look analysis
@@ -93,7 +94,7 @@ documents from the chat, so the written text can differ slightly from what it sh
   (with a cross to cancel any of them). Keep reading and add more, then press **Send N questions** to give the AI all of them in one message. Each answer
   is headed by its question and cites the passage. The list can span several documents of the same company.
 - **Sidebar:** the button next to refresh (or Ctrl/Cmd+B) hides the company list; the same shortcut, or the button at the left of the chat header, brings it back.
-- **Citations:** `[stocks/X/sources/file.pdf p.45]` opens that PDF at the page; a list like `p.5,9` gives one link per page.
+- **Citations:** `[stocks/X/sources/annual-reports/file.pdf p.45]` opens that PDF at the page; a list like `p.5,9` gives one link per page.
 - **Widen:** the button at the top right of the document hides the chat, so wide tables (key items) fit.
 - **Models:** Claude Sonnet 5.5 by default; Haiku 5.5 (fast) and Opus 5.5 (deep) in the dropdown. IDs are in `backend/app/config.py`.
 - **Commands:** `/first-look` and `/reassess`. Any markdown file you add to `backend/app/playbooks/` becomes a `/command` named after the file.
@@ -118,7 +119,7 @@ to the AI. Its portfolio, notebook and document-RAG tools stay off. The status s
 `STOCKAI_SCREENER_ENABLED=false` to turn it off. It scrapes Screener.in and NSE, so it can break when those sites change (the peer-comparison
 section is the usual casualty; the file says so when a section could not be refreshed); keep use light and personal.
 
-Downloads go to `sources/` (at most 5 per message) and only accept https links on bseindia.com, nseindia.com/.in and screener.in that a data tool
+Downloads go to the matching `sources/` subfolder (at most 5 per message) and only accept https links on bseindia.com, nseindia.com/.in and screener.in that a data tool
 returned or you pasted; every redirect is re-checked. When a download fails the AI says which document to upload.
 
 ## What the code enforces and what the prompt asks
@@ -151,6 +152,13 @@ cd backend && uv run python -m app.cli migrate SYMBOL        # add --no-backup o
 It copies the whole workspace to `workspace.backup-<time>/` first, moves documents into `sources/` and notes into `research/`, rewrites the cited paths
 so links keep working, regenerates `financials/screener.md`, and has Claude write the new `thesis.md` and `tracking.md` from the old notes (it writes
 without asking, since running the command is your approval). Read the result afterwards; the new thesis is a draft built from the old notes.
+
+A company that is already in the current layout but has documents loose in `sources/` can be filed into the type folders with:
+```bash
+cd backend && uv run python -m app.cli organise SYMBOL       # backs up the workspace first; --no-backup to skip
+```
+It sorts by the tag in the file name (`AR`, `concall`, `presentation`, `announcement`, which the app's own downloads carry), puts anything else in
+`sources/other/`, and rewrites the cited paths in the company's markdown files and saved chats. `migrate` does the same sorting.
 
 ## Project layout
 

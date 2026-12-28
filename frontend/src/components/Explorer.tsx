@@ -32,6 +32,10 @@ interface Props {
 
 const EXPANDED_KEY = 'explorer.expanded.v1'
 
+/** Files dropped on a company or on sources/ itself are not filed by type; they go to sources/other. */
+const uploadTarget = (node: TreeNode) =>
+  node.is_stock ? `${node.path}/sources/other` : /^stocks\/[^/]+\/sources$/.test(node.path) ? `${node.path}/other` : node.path
+
 function loadExpanded(): Set<string> {
   try {
     return new Set(JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? '[]'))
@@ -121,7 +125,7 @@ export function Explorer({
             e.stopPropagation()
             setDropTarget(null)
             toggle(node.path, true)
-            void onUpload(node.is_stock ? `${node.path}/sources` : node.path, Array.from(e.dataTransfer.files))
+            void onUpload(uploadTarget(node), Array.from(e.dataTransfer.files))
           }}
           title={node.path}
         >
@@ -138,10 +142,10 @@ export function Explorer({
           <button
             className="icon-btn hover-only"
             style={{ width: 24, height: 24 }}
-            title={`Upload files to ${node.is_stock ? `${node.path}/sources` : node.path}`}
+            title={`Upload files to ${uploadTarget(node)}`}
             onClick={(e) => {
               e.stopPropagation()
-              startUpload(node.is_stock ? `${node.path}/sources` : node.path)
+              startUpload(uploadTarget(node))
             }}
           >
             <Upload size={13} />
@@ -192,7 +196,7 @@ export function Explorer({
         </div>
         {stocks.length > 0 && (
           <div className="hint">
-            Drop documents onto a company to add them to its <code>sources/</code> folder, or copy files in on disk and refresh.
+            Drop a document onto the <code>sources/</code> subfolder it belongs in (<code>concalls/</code>, <code>annual-reports/</code>…). Dropped on the company, it goes to <code>sources/other/</code>.
           </div>
         )}
       </div>

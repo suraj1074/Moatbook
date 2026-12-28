@@ -65,14 +65,14 @@ class ToolSession:
         download = _spec(
             "download_document",
             "Download a PDF (annual report, earnings-call transcript, presentation, filing) from BSE/NSE/Screener "
-            "into the stock's sources/ folder. Use only a URL returned by get_document_list or get_company_announcements, "
+            "into the right sources/ subfolder of the stock (annual-reports, concalls, presentations, announcements, other), chosen from kind. Use only a URL returned by get_document_list or get_company_announcements, "
             f"or one the user gave you. At most {self.settings.max_downloads_per_turn} downloads per user message; "
             "if more are needed, tell the user and ask whether to continue. If a download fails, say which document "
-            "and tell the user to put it in sources/, and carry on with what you have.",
+            "and tell the user to put it in the matching sources/ subfolder, and carry on with what you have.",
             {
                 "url": {"type": "string"},
                 "stock": {"type": "string", "description": "NSE symbol of an existing stock folder, e.g. POLYCAB."},
-                "kind": {"type": "string", "enum": sorted(KINDS), "description": "Used in the file name."},
+                "kind": {"type": "string", "enum": sorted(KINDS), "description": "Picks the sources/ subfolder and the file name."},
                 "label": {
                     "type": "string",
                     "description": "Short label for the file name, e.g. FY26 or Q2FY27 or Oct-2026.",

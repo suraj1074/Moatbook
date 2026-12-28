@@ -17,6 +17,9 @@ SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9&._-]{0,29}$")
 
 # Created inside every new stock folder. archived_thesis/ is created later, only when a new thesis version starts.
 STOCK_SUBFOLDERS = ("financials", "sources", "research")
+# Original documents are filed by type; anything not clearly one of these goes in other/.
+SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "other")
+DEFAULT_SOURCE_FOLDER = "other"
 FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2, "archived_thesis": 3}
 PINNED_FILES = {"thesis.md": 0, "tracking.md": 1}
 
@@ -80,15 +83,16 @@ stocks/
     financials/
       screener.md        raw Screener data, written by the app (edits are overwritten on refresh)
       custom-ratios.md   company-specific ratios
-    sources/             original documents: annual reports, call transcripts, presentations, filings
+    sources/             original documents, filed by type
+      annual-reports/  concalls/  presentations/  announcements/  other/
     research/            rough work: first look, hypotheses, deep-dive agenda and notes
     archived_thesis/     older thesis versions (appears when a new version starts)
 ```
 
 ## Adding documents
 
-* In the app: drag files onto a company, or use the upload icon. They go to `sources/`.
-* On disk: copy files into `stocks/<SYMBOL>/sources/`, then press refresh in the app.
+* In the app: drag files onto the subfolder they belong in (for example `concalls/`), or use its upload icon. Files dropped on the company or on `sources/` go to `sources/other/`.
+* On disk: copy files into `stocks/<SYMBOL>/sources/<type>/`, then press refresh in the app.
 """
 
 
@@ -225,6 +229,8 @@ class Workspace:
         stock_dir.mkdir(parents=True)
         for sub in STOCK_SUBFOLDERS:
             (stock_dir / sub).mkdir()
+        for sub in SOURCE_FOLDERS:
+            (stock_dir / "sources" / sub).mkdir()
         today = dt.date.today().isoformat()
         clean_name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", name or "")).strip()
         company = f"Company: {clean_name}\n\n" if clean_name else ""
@@ -255,6 +261,9 @@ class Workspace:
             raise WorkspaceError(f"Unknown stock: {parts[1]}", 404)
         if len(parts) == 2:  # dropped on the company itself: documents belong in sources/
             dir_path = dir_path / "sources"
+            parts = (*parts, "sources")
+        if parts[2:] == ("sources",):  # not filed by the user: keep them together and out of the way
+            dir_path = dir_path / DEFAULT_SOURCE_FOLDER
         name = safe_filename(filename)
 
         dir_path.mkdir(parents=True, exist_ok=True)

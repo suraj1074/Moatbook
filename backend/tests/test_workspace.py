@@ -18,6 +18,8 @@ def test_create_stock_makes_folders_and_templates(ws):
     base = ws.root / "stocks" / "HDFCBANK"
     for name in ("financials", "sources", "research"):
         assert (base / name).is_dir()
+    for name in ("annual-reports", "concalls", "presentations", "announcements", "other"):
+        assert (base / "sources" / name).is_dir()
     assert "HDFCBANK" in (base / "thesis.md").read_text()
     assert (base / "tracking.md").is_file()
 
@@ -131,3 +133,9 @@ def test_read_text_rejects_pdf(ws):
     with pytest.raises(WorkspaceError) as e:
         ws.read_text("stocks/TCS/sources/a.pdf")
     assert e.value.status == 415
+def test_uploads_default_to_sources_other_and_respect_a_chosen_folder(ws):
+    import io
+    ws.create_stock("TCS")
+    for target in ("stocks/TCS", "stocks/TCS/sources"):
+        assert ws.save_upload(target, "a.pdf", io.BytesIO(b"%PDF"), 10_000).startswith("stocks/TCS/sources/other/a")
+    assert ws.save_upload("stocks/TCS/sources/concalls", "b.pdf", io.BytesIO(b"%PDF"), 10_000) == "stocks/TCS/sources/concalls/b.pdf"

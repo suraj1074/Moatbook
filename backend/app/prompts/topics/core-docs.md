@@ -51,7 +51,7 @@ Last reviewed: 2026-12-27
 ### Quarterly
 | Item | Q3FY26 | Q4FY26 | Q1FY27 | Q2FY27 | Watch level | Read | Source |
 |------|--------|--------|--------|--------|-------------|------|--------|
-| Wire and cable segment EBIT margin | 8.9% | 9.6% | 9.8% | 9.4% | Guide ~9.5%; below 9% breaks the thesis | ✓ on track | [stocks/SYM/sources/SYM-concall-Q2FY27.pdf p.5] |
+| Wire and cable segment EBIT margin | 8.9% | 9.6% | 9.8% | 9.4% | Guide ~9.5%; below 9% breaks the thesis | ✓ on track | [stocks/SYM/sources/concalls/SYM-concall-Q2FY27.pdf p.5] |
 
 ### Annual
 | Item | FY23 | FY24 | FY25 | FY26 | Watch level | Read | Source |
@@ -82,4 +82,4 @@ Developments: newest first, dated YYYY-MM-DD. Thesis effect is supports, neutral
 Before adding a key item, risk or development, read the existing rows. If one already says the same thing, update that row (new values, new status, new evidence) and do not add a second. Merge overlapping risks. A development that continues an earlier one (a competitor's entry progressing, for example) updates that row. Stay within the sizes above by merging, not by dropping what matters. In your assessment, say which rows you updated or merged and why any new row is not a duplicate.
 
 # Sources
-Cite as [stocks/SYM/sources/file.pdf p.N] so the links work. Do not put the | character inside a table cell.
+Cite as [stocks/SYM/sources/<type>/file.pdf p.N] so the links work. Do not put the | character inside a table cell.

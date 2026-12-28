@@ -21,7 +21,7 @@ Then read the file; never retype its numbers from memory.
 State the basis you use (consolidated unless the data says otherwise) and the data date.
 
 ## Step 2. Collect and skim the key documents into sources/
-From get_document_list and the announcements, download up to 5 documents with download_document (skip any already in sources/): the latest annual report, \
+From get_document_list and the announcements, download up to 5 documents with download_document (skip any already in sources/, look in every subfolder): the latest annual report, \
 the two latest earnings-call transcripts, the latest results or investor presentation (look for it in the announcements), and one more if clearly useful \
 (for example the previous annual report). If a download fails, record the exact document under "Data gaps" and move on.
 Read selectively with search_in_file and read_pdf_pages, at most about 12 reads in total, 1 to 3 pages each:
@@ -43,7 +43,7 @@ a changing shareholder base. Each such pattern should become a hypothesis.
 
 ## Step 4. Write the files
 Use edit_file, one file per call or several short appends per file (an empty old_text appends or creates). Keep each call under about 1,200 words. \
-Use today's date from the context. Put the source next to numbers: (Screener, consolidated, FY25), [stocks/SYM/sources/file.pdf p.9]. \
+Use today's date from the context. Put the source next to numbers: (Screener, consolidated, FY25), [stocks/SYM/sources/concalls/file.pdf p.9]. \
 If a file already has content, never replace it: append a new section headed with today's date.
 
 ### a) financials/custom-ratios.md
@@ -61,7 +61,7 @@ Ownership, Valuation, Business quality and moat, Sentiment and momentum.
 6. **Business snapshot**: 5 to 8 lines on what it does, how it earns, segments, scale.
 7. **Candidate key items, risks and developments**: the 6 to 10 KPIs worth tracking (with their last four real periods where the data allows), the top risks, and the recent developments. \
 This is the raw material for tracking.md later.
-8. **Red flags and data gaps**: what the checks found, which tools failed, which documents are missing and where to put them (sources/).
+8. **Red flags and data gaps**: what the checks found, which tools failed, which documents are missing and where to put them (the matching sources/ subfolder).
 9. **Sources**: the data tools used with the date, and the documents read with pages.
 
 ### c) research/hypotheses.md
@@ -72,7 +72,7 @@ Add a line telling the user to update the status as deep dives progress.
 ### d) research/deep-dives.md
 Title "<SYMBOL> - Deep-dive agenda". 5 to 8 items ordered by (impact on the investment decision) times (current uncertainty), grouped under P1, P2, P3. Each item is a checkbox line:
 - [ ] **DD1. <the question>** (tests H1, H3). Why it matters: ... Where to look: specific documents, sections and data tools. What a useful answer looks like: ...
-End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in sources/).
+End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in the matching sources/ subfolder).
 
 ## Step 5. Reply
 End with a short reply of at most 12 lines: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \

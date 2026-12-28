@@ -37,7 +37,9 @@ def old_stock(ws, make_pdf):
 def test_restructure_moves_files_into_the_new_layout(old_stock):
     r = mg.restructure(old_stock, "RRKABEL")
     base = old_stock.root / "stocks/RRKABEL"
-    assert sorted(p.name for p in (base / "sources").iterdir()) == ["RRKABEL-AR-FY26.pdf", "RRKABEL-concall-Q2FY27.pdf"]
+    assert sorted(p.name for p in (base / "sources").iterdir()) == ["announcements", "annual-reports", "concalls", "other", "presentations"]
+    assert (base / "sources/annual-reports/RRKABEL-AR-FY26.pdf").exists()
+    assert (base / "sources/concalls/RRKABEL-concall-Q2FY27.pdf").exists()
     assert sorted(p.name for p in base.iterdir()) == ["financials", "research", "risks.md", "sources", "thesis.md"]
     assert (base / "research/hypotheses.md").exists() and (base / "research/deep-dives.md").exists()
     assert len(r.moved) >= 4 and any("journal" in x for x in r.removed)
@@ -46,15 +48,15 @@ def test_restructure_moves_files_into_the_new_layout(old_stock):
 def test_cited_paths_are_rewritten_everywhere(old_stock):
     mg.restructure(old_stock, "RRKABEL")
     base = old_stock.root / "stocks/RRKABEL"
-    assert "stocks/RRKABEL/sources/RRKABEL-concall-Q2FY27.pdf p.5" in (base / "thesis.md").read_text()
-    assert "stocks/RRKABEL/sources/RRKABEL-AR-FY26.pdf p.229" in (base / "risks.md").read_text()
-    assert "stocks/RRKABEL/sources/RRKABEL-concall-Q2FY27.pdf p.5,7" in (base / "research/hypotheses.md").read_text()
-    assert "-> stocks/RRKABEL/sources/" in (base / "research/deep-dives.md").read_text()
+    assert "stocks/RRKABEL/sources/concalls/RRKABEL-concall-Q2FY27.pdf p.5" in (base / "thesis.md").read_text()
+    assert "stocks/RRKABEL/sources/annual-reports/RRKABEL-AR-FY26.pdf p.229" in (base / "risks.md").read_text()
+    assert "stocks/RRKABEL/sources/concalls/RRKABEL-concall-Q2FY27.pdf p.5,7" in (base / "research/hypotheses.md").read_text()
+    assert "-> stocks/RRKABEL/sources/presentations/" in (base / "research/deep-dives.md").read_text()
     fl = (base / "research/first-look-2026-12-27.md").read_text()
-    assert "stocks/RRKABEL/sources/RRKABEL-concall-Q2FY27.pdf p.9" in fl and "stocks/RRKABEL/research/deep-dives.md" in fl
+    assert "stocks/RRKABEL/sources/concalls/RRKABEL-concall-Q2FY27.pdf p.9" in fl and "stocks/RRKABEL/research/deep-dives.md" in fl
     for md in base.rglob("*.md"):
         text = md.read_text()
-        assert "/calls/" not in text and "/filings/" not in text and "/presentations/" not in text, md
+        assert "RRKABEL/calls/" not in text and "RRKABEL/filings/" not in text and "RRKABEL/presentations/" not in text, md
 
 
 def test_cited_files_exist_after_the_move(old_stock):
@@ -78,8 +80,8 @@ def test_name_collisions_keep_both_files(old_stock, make_pdf):
     base = old_stock.root / "stocks/RRKABEL"
     make_pdf(base / "filings/RRKABEL-concall-Q2FY27.pdf", ["different file, same name"])
     mg.restructure(old_stock, "RRKABEL")
-    assert sorted(p.name for p in (base / "sources").iterdir()) == [
-        "RRKABEL-AR-FY26.pdf", "RRKABEL-concall-Q2FY27 (1).pdf", "RRKABEL-concall-Q2FY27.pdf"]
+    assert sorted(p.name for p in (base / "sources/concalls").iterdir()) == ["RRKABEL-concall-Q2FY27 (1).pdf", "RRKABEL-concall-Q2FY27.pdf"]
+    assert [p.name for p in (base / "sources/annual-reports").iterdir()] == ["RRKABEL-AR-FY26.pdf"]
 
 
 def test_loose_files_in_journal_or_data_are_kept_in_research(old_stock):
@@ -139,3 +141,37 @@ def test_conversion_fails_loudly_when_the_documents_were_not_written(old_stock, 
 def test_unknown_stock_is_rejected(old_stock, settings):
     with pytest.raises(ValueError):
         mg.migrate(old_stock, "NOPE", None, settings, None, backup=False)
+def test_source_folder_is_chosen_from_the_name():
+    pick = mg.source_folder_for
+    assert pick("RRKABEL-AR-FY26.pdf") == "annual-reports"
+    assert pick("Annual_Report_2025.pdf") == "annual-reports"
+    assert pick("RRKABEL-concall-Q2FY27.pdf") == "concalls"
+    assert pick("Q2 earnings call transcript.pdf") == "concalls"
+    assert pick("RRKABEL-presentation-Q2FY27.pdf") == "presentations"
+    assert pick("RRKABEL-announcement-GST-SCN-Aug-2026.pdf") == "announcements"
+    assert pick("random-scan.pdf") == "other"
+@pytest.fixture
+def flat_stock(ws, make_pdf):
+    ws.create_stock("RRKABEL")
+    base = ws.root / "stocks/RRKABEL/sources"
+    for n in ("RRKABEL-AR-FY26.pdf", "RRKABEL-concall-Q2FY27.pdf", "scan.pdf"):
+        make_pdf(base / n, ["x"])
+    (ws.root / "stocks/RRKABEL/thesis.md").write_text("see [stocks/RRKABEL/sources/RRKABEL-concall-Q2FY27.pdf p.5] and [stocks/RRKABEL/sources/scan.pdf p.1]")
+    chats = ws.root / ".chats/RRKABEL"
+    chats.mkdir(parents=True)
+    (chats / "abc.json").write_text('{"text": "[stocks/RRKABEL/sources/RRKABEL-AR-FY26.pdf p.2]"}')
+    return ws
+def test_organise_files_loose_documents_and_fixes_citations(flat_stock):
+    r = mg.organise_sources(flat_stock, "RRKABEL")
+    base = flat_stock.root / "stocks/RRKABEL/sources"
+    assert (base / "annual-reports/RRKABEL-AR-FY26.pdf").exists() and (base / "concalls/RRKABEL-concall-Q2FY27.pdf").exists()
+    assert (base / "other/scan.pdf").exists()
+    assert not [p for p in base.iterdir() if p.is_file()]
+    thesis = (flat_stock.root / "stocks/RRKABEL/thesis.md").read_text()
+    assert "sources/concalls/RRKABEL-concall-Q2FY27.pdf p.5" in thesis and "sources/other/scan.pdf p.1" in thesis
+    assert "annual-reports/RRKABEL-AR-FY26.pdf" in (flat_stock.root / ".chats/RRKABEL/abc.json").read_text()
+    assert any("scan.pdf" in n for n in r.notes)
+def test_organise_is_idempotent(flat_stock):
+    mg.organise_sources(flat_stock, "RRKABEL")
+    again = mg.organise_sources(flat_stock, "RRKABEL")
+    assert not again.moved and not again.rewritten

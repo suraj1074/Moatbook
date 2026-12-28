@@ -10,7 +10,7 @@ Company: Polycab India Ltd
 Polycab compounds on wires share gains and a scaling FMEG business.
 
 ## Why it could work
-- W&C grows 1.5x market [stocks/POLYCAB/sources/POLYCAB-concall-Q2FY27.pdf p.12].
+- W&C grows 1.5x market [stocks/POLYCAB/sources/concalls/POLYCAB-concall-Q2FY27.pdf p.12].
 
 ## What could go wrong
 - Copper swings.
