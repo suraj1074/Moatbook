@@ -78,7 +78,8 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--code-bg); 
 .app { height: 100vh; }
 .handle { position: relative; width: 1px; background: var(--border); transition: background 0.15s; }
 .handle::after { content: ''; position: absolute; inset: 0 -4px; }
-.handle:hover, .handle[data-resize-handle-active] { background: var(--accent); width: 2px; }
+/* The highlight is a shadow, not a wider handle: a width change would resize the panels and redraw the PDF. */
+.handle:hover, .handle[data-resize-handle-active] { background: var(--accent); box-shadow: 1px 0 0 var(--accent); }
 
 /* =====================================================================
    Shared pieces
