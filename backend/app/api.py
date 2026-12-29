@@ -40,30 +40,30 @@ def _chat_call(fn, *args, **kwargs):
         raise WorkspaceError(exc.message, exc.status) from exc
 
 
-@router.get("/chats/{key}")
-def list_chats(key: str, request: Request) -> dict:
-    return {"chats": _chat_call(chats_mod.list_chats, _ws(request), key)}
+@router.get("/chats/{company}")
+def list_chats(company: str, request: Request) -> dict:
+    return {"chats": _chat_call(chats_mod.list_chats, _ws(request), company)}
 
 
-@router.post("/chats/{key}", status_code=201)
-def create_chat(key: str, body: NewChat, request: Request) -> dict:
-    return _chat_call(chats_mod.create, _ws(request), key, body.title)
+@router.post("/chats/{company}", status_code=201)
+def create_chat(company: str, body: NewChat, request: Request) -> dict:
+    return _chat_call(chats_mod.create, _ws(request), _settings(request), company, body.title)
 
 
-@router.get("/chats/{key}/{chat_id}")
-def get_chat(key: str, chat_id: str, request: Request) -> dict:
-    return _chat_call(chats_mod.get, _ws(request), key, chat_id)
+@router.get("/chats/{company}/{chat_id}")
+def get_chat(company: str, chat_id: str, request: Request) -> dict:
+    return _chat_call(chats_mod.get, _ws(request), company, chat_id)
 
 
-@router.put("/chats/{key}/{chat_id}")
-def update_chat(key: str, chat_id: str, body: ChatUpdate, request: Request) -> dict:
-    chat = _chat_call(chats_mod.update, _ws(request), key, chat_id, body.title, body.messages)
+@router.put("/chats/{company}/{chat_id}")
+def update_chat(company: str, chat_id: str, body: ChatUpdate, request: Request) -> dict:
+    chat = _chat_call(chats_mod.update, _ws(request), _settings(request), company, chat_id, body.title, body.messages)
     return {k: chat[k] for k in ("id", "title", "created", "updated")} | {"count": len(chat["messages"])}
 
 
-@router.delete("/chats/{key}/{chat_id}")
-def delete_chat(key: str, chat_id: str, request: Request) -> dict:
-    _chat_call(chats_mod.delete, _ws(request), key, chat_id)
+@router.delete("/chats/{company}/{chat_id}")
+def delete_chat(company: str, chat_id: str, request: Request) -> dict:
+    _chat_call(chats_mod.delete, _ws(request), company, chat_id)
     return {"deleted": chat_id}
 
 

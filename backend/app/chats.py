@@ -11,12 +11,12 @@ import re
 import secrets
 from pathlib import Path
 
+from app.config import Settings
 from app.workspace import SYMBOL_RE, Workspace, write_atomic
 
+# Chats are filed per company (its symbol), or under GENERAL when they are not about one company.
 GENERAL = "_general"
 ID_RE = re.compile(r"^[a-f0-9]{12}$")
-MAX_BYTES = 8 * 1024 * 1024
-MAX_TITLE = 80
 DEFAULT_TITLE = "New chat"
 
 
@@ -30,21 +30,21 @@ def _now() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
 
-def clean_title(title: str | None) -> str:
+def clean_title(title: str | None, max_chars: int) -> str:
     text = re.sub(r"\s+", " ", title or "").strip()
-    return text[:MAX_TITLE] or DEFAULT_TITLE
+    return text[:max_chars] or DEFAULT_TITLE
 
 
-def _dir(ws: Workspace, key: str) -> Path:
-    if key != GENERAL and not SYMBOL_RE.fullmatch(key or ""):
+def _dir(ws: Workspace, company: str) -> Path:
+    if company != GENERAL and not SYMBOL_RE.fullmatch(company or ""):
         raise ChatError("Invalid company")
-    return ws.root / ".chats" / key
+    return ws.root / ".chats" / company
 
 
-def _path(ws: Workspace, key: str, chat_id: str) -> Path:
+def _path(ws: Workspace, company: str, chat_id: str) -> Path:
     if not ID_RE.match(chat_id or ""):
         raise ChatError("Invalid chat id")
-    return _dir(ws, key) / f"{chat_id}.json"
+    return _dir(ws, company) / f"{chat_id}.json"
 
 
 def _read(path: Path) -> dict:
@@ -58,8 +58,8 @@ def _summary(chat: dict) -> dict:
     return {"id": chat["id"], "title": chat["title"], "created": chat["created"], "updated": chat["updated"], "count": len(chat["messages"])}
 
 
-def list_chats(ws: Workspace, key: str) -> list[dict]:
-    d = _dir(ws, key)
+def list_chats(ws: Workspace, company: str) -> list[dict]:
+    d = _dir(ws, company)
     out = []
     if d.is_dir():
         for p in d.glob("*.json"):
@@ -71,35 +71,35 @@ def list_chats(ws: Workspace, key: str) -> list[dict]:
     return sorted(out, key=lambda c: c["updated"], reverse=True)
 
 
-def create(ws: Workspace, key: str, title: str | None = None) -> dict:
+def create(ws: Workspace, settings: Settings, company: str, title: str | None = None) -> dict:
     chat = {
-        "id": secrets.token_hex(6), "key": key, "title": clean_title(title),
+        "id": secrets.token_hex(6), "title": clean_title(title, settings.max_chat_title_chars),
         "created": _now(), "updated": _now(), "messages": [],
     }
-    _save(ws, chat)
+    _save(ws, settings, company, chat)
     return chat
 
 
-def get(ws: Workspace, key: str, chat_id: str) -> dict:
-    p = _path(ws, key, chat_id)
+def get(ws: Workspace, company: str, chat_id: str) -> dict:
+    p = _path(ws, company, chat_id)
     if not p.is_file():
         raise ChatError("Chat not found.", 404)
     return _read(p)
 
 
-def update(ws: Workspace, key: str, chat_id: str, title: str | None = None, messages: list | None = None) -> dict:
-    chat = get(ws, key, chat_id)
+def update(ws: Workspace, settings: Settings, company: str, chat_id: str, title: str | None = None, messages: list | None = None) -> dict:
+    chat = get(ws, company, chat_id)
     if title is not None:
-        chat["title"] = clean_title(title)
+        chat["title"] = clean_title(title, settings.max_chat_title_chars)
     if messages is not None:
         chat["messages"] = _check_messages(messages)
     chat["updated"] = _now()
-    _save(ws, chat)
+    _save(ws, settings, company, chat)
     return chat
 
 
-def delete(ws: Workspace, key: str, chat_id: str) -> None:
-    p = _path(ws, key, chat_id)
+def delete(ws: Workspace, company: str, chat_id: str) -> None:
+    p = _path(ws, company, chat_id)
     if not p.is_file():
         raise ChatError("Chat not found.", 404)
     p.unlink()
@@ -111,8 +111,8 @@ def _check_messages(messages: list) -> list:
     return messages
 
 
-def _save(ws: Workspace, chat: dict) -> None:
+def _save(ws: Workspace, settings: Settings, company: str, chat: dict) -> None:
     text = json.dumps(chat, ensure_ascii=False)
-    if len(text.encode("utf-8")) > MAX_BYTES:
+    if len(text.encode("utf-8")) > settings.max_chat_mb * 1024 * 1024:
         raise ChatError("This chat is too large to save. Start a new chat.", 413)
-    write_atomic(_dir(ws, chat["key"]) / f"{chat['id']}.json", text)
+    write_atomic(_dir(ws, company) / f"{chat['id']}.json", text)

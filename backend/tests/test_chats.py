@@ -10,29 +10,29 @@ def msgs(*texts):
     return [{"id": f"m{i}", "role": "user" if i % 2 == 0 else "assistant", "text": t, "streaming": False} for i, t in enumerate(texts)]
 
 
-def test_create_list_get_update_delete(ws):
-    a = chats.create(ws, "RRKABEL", "First look")
-    chats.update(ws, "RRKABEL", a["id"], messages=msgs("/first-look", "done"))
+def test_create_list_get_update_delete(ws, settings):
+    a = chats.create(ws, settings, "RRKABEL", "First look")
+    chats.update(ws, settings, "RRKABEL", a["id"], messages=msgs("/first-look", "done"))
     time.sleep(1.1)
-    b = chats.create(ws, "RRKABEL", "  A   question\nabout margins  ")
+    b = chats.create(ws, settings, "RRKABEL", "  A   question\nabout margins  ")
     assert b["title"] == "A question about margins" and b["messages"] == []
     listing = chats.list_chats(ws, "RRKABEL")
     assert [c["id"] for c in listing] == [b["id"], a["id"]]            # newest activity first
     assert listing[1]["count"] == 2 and "messages" not in listing[0]
     time.sleep(1.1)
-    chats.update(ws, "RRKABEL", a["id"], messages=msgs("/first-look", "done", "more"))
+    chats.update(ws, settings, "RRKABEL", a["id"], messages=msgs("/first-look", "done", "more"))
     assert [c["id"] for c in chats.list_chats(ws, "RRKABEL")][0] == a["id"]   # saving moves it to the top
     full = chats.get(ws, "RRKABEL", a["id"])
     assert full["messages"][2]["text"] == "more" and full["title"] == "First look"
-    chats.update(ws, "RRKABEL", a["id"], title="Renamed")
+    chats.update(ws, settings, "RRKABEL", a["id"], title="Renamed")
     assert chats.get(ws, "RRKABEL", a["id"])["title"] == "Renamed"
     chats.delete(ws, "RRKABEL", a["id"])
     assert [c["id"] for c in chats.list_chats(ws, "RRKABEL")] == [b["id"]]
 
 
-def test_chats_are_isolated_per_company_and_general(ws):
-    a = chats.create(ws, "TCS", "tcs chat")
-    chats.create(ws, chats.GENERAL, "general chat")
+def test_chats_are_isolated_per_company_and_general(ws, settings):
+    a = chats.create(ws, settings, "TCS", "tcs chat")
+    chats.create(ws, settings, chats.GENERAL, "general chat")
     assert [c["title"] for c in chats.list_chats(ws, "TCS")] == ["tcs chat"]
     assert [c["title"] for c in chats.list_chats(ws, "INFY")] == []
     assert [c["title"] for c in chats.list_chats(ws, chats.GENERAL)] == ["general chat"]
@@ -41,9 +41,9 @@ def test_chats_are_isolated_per_company_and_general(ws):
 
 
 @pytest.mark.parametrize("key", ["../x", "a/b", "", ".hidden", "x" * 60, "tcs"])
-def test_bad_company_keys_are_rejected(ws, key):
+def test_bad_company_keys_are_rejected(ws, key, settings):
     with pytest.raises(chats.ChatError):
-        chats.create(ws, key, "t")
+        chats.create(ws, settings, key, "t")
 
 
 @pytest.mark.parametrize("cid", ["../../etc/passwd", "short", "ZZZZZZZZZZZZ", ""])
@@ -52,10 +52,10 @@ def test_bad_chat_ids_are_rejected(ws, cid):
         chats.get(ws, "TCS", cid)
 
 
-def test_chat_files_are_hidden_from_the_tree_and_the_ai(ws):
+def test_chat_files_are_hidden_from_the_tree_and_the_ai(ws, settings):
     ws.create_stock("TCS")
-    c = chats.create(ws, "TCS", "secret thoughts")
-    chats.update(ws, "TCS", c["id"], messages=msgs("hello"))
+    c = chats.create(ws, settings, "TCS", "secret thoughts")
+    chats.update(ws, settings, "TCS", c["id"], messages=msgs("hello"))
     assert (ws.root / ".chats" / "TCS" / f"{c['id']}.json").is_file()
     assert all(s["name"] != ".chats" for s in ws.tree()["stocks"])
     from app.workspace import WorkspaceError
@@ -63,17 +63,17 @@ def test_chat_files_are_hidden_from_the_tree_and_the_ai(ws):
         ws.resolve(f".chats/TCS/{c['id']}.json")
 
 
-def test_size_cap_and_message_shape(ws, monkeypatch):
-    monkeypatch.setattr(chats, "MAX_BYTES", 2000)
+def test_size_cap_and_message_shape(ws, settings):
+    settings.max_chat_mb = 1
     with pytest.raises(chats.ChatError, match="too large") as e:
-        chats.update(ws, "TCS", chats.create(ws, "TCS", "big")["id"], messages=[{"text": "x" * 5000}])
+        chats.update(ws, settings, "TCS", chats.create(ws, settings, "TCS", "big")["id"], messages=[{"text": "x" * 1_200_000}])
     assert e.value.status == 413
     with pytest.raises(chats.ChatError, match="list of objects"):
-        chats.update(ws, "TCS", chats.create(ws, "TCS", "bad")["id"], messages=["not an object"])  # type: ignore[list-item]
+        chats.update(ws, settings, "TCS", chats.create(ws, settings, "TCS", "bad")["id"], messages=["not an object"])  # type: ignore[list-item]
 
 
-def test_a_damaged_file_does_not_hide_the_others(ws):
-    good = chats.create(ws, "TCS", "good")
+def test_a_damaged_file_does_not_hide_the_others(ws, settings):
+    good = chats.create(ws, settings, "TCS", "good")
     (ws.root / ".chats" / "TCS" / "aaaaaaaaaaaa.json").write_text("{ not json")
     assert [c["id"] for c in chats.list_chats(ws, "TCS")] == [good["id"]]
     with pytest.raises(chats.ChatError, match="could not be read"):
