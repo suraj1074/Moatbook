@@ -60,6 +60,8 @@ export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   text: string
+  /** the model's reasoning summary, streamed while it works */
+  thinking?: string
   chips?: Chip[]
   steps?: ToolStep[]
   edits?: FileEdit[]
@@ -87,6 +89,7 @@ export interface OpenDoc {
 
 export type ChatEvent =
   | { type: 'text_delta'; text: string }
+  | { type: 'thinking_delta'; text: string }
   | { type: 'tool_start'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string }
   | ({ type: 'usage' } & Usage)

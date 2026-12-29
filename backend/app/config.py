@@ -48,6 +48,8 @@ class Settings(BaseSettings):
 
     max_agent_steps: int = 40
     max_output_tokens: int = 16000
+    # Ask Claude for a summary of its reasoning and stream it to the chat while it works.
+    show_thinking: bool = True
     max_upload_mb: int = 300
 
     # Screener.in / NSE data tools (run as a local MCP server) and the document downloader.

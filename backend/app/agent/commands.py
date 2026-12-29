@@ -27,14 +27,6 @@ def list_commands(directory: Path = PLAYBOOK_DIR) -> list[dict]:
     return [{"name": name, "description": desc} for name, (desc, _body) in _load(directory).items() if not name.startswith("_")]
 
 
-def playbook_text(name: str, directory: Path = PLAYBOOK_DIR) -> str:
-    """The text of any playbook, including internal ones (names starting with _) that are not slash commands."""
-    entry = _load(directory).get(name)
-    if entry is None:
-        raise KeyError(name)
-    return entry[1]
-
-
 def expand_command(text: str, directory: Path = PLAYBOOK_DIR) -> str:
     """'/first-look focus on margins' -> playbook text plus the user's extra words. Other text is returned unchanged."""
     m = COMMAND_RE.match(text.strip())

@@ -2,12 +2,11 @@ import { AlertTriangle, ArrowUp, FileText, PanelLeftOpen, Plus, Quote, Sparkles,
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { api, streamChat } from '../api'
-import { importOnce } from '../lib/chatMigration'
 import { titleFor } from '../lib/chatTitle'
 import type { ChatMessage, ChatMeta, Chip, ModelInfo } from '../types'
 import { Avatar } from './Avatar'
 import { ChatSwitcher } from './ChatSwitcher'
-import { Steps, WorkingBar, chipLabel, uid } from './ChatParts'
+import { Steps, Thinking, WorkingBar, chipLabel, uid } from './ChatParts'
 import { EditCard } from './EditCard'
 import { Markdown } from './Markdown'
 
@@ -101,7 +100,6 @@ export function ChatPanel({
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      await importOnce()
       let chats: ChatMeta[]
       try {
         chats = await refreshList(key)
@@ -196,6 +194,9 @@ export function ChatPanel({
         switch (ev.type) {
           case 'text_delta':
             patchAssistant(chatId, asstId, (m) => ({ ...m, text: m.text + ev.text }))
+            break
+          case 'thinking_delta':
+            patchAssistant(chatId, asstId, (m) => ({ ...m, thinking: (m.thinking ?? '') + ev.text }))
             break
           case 'tool_progress':
             patchAssistant(chatId, asstId, (m) => {
@@ -445,6 +446,7 @@ export function ChatPanel({
                 </>
               ) : (
                 <>
+                  {m.thinking && <Thinking text={m.thinking} live={!!m.streaming && !m.text} />}
                   {m.steps && m.steps.length > 0 && <Steps steps={m.steps} onCite={onCite} />}
                   {m.edits && m.edits.map((e, k) => <EditCard key={k} edit={e} onOpen={onCite} />)}
                   {m.streaming && <WorkingBar message={m} />}

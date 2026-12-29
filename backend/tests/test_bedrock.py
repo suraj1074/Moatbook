@@ -48,6 +48,36 @@ def test_progress_is_throttled(monkeypatch):
     assert out[-1]["content"][0]["toolUse"]["input"]["path"] == "a.md"
 
 
+def test_reasoning_streams_as_thinking_and_is_kept_with_its_signature(monkeypatch):
+    events = [
+        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": "First, "}}}},
+        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": "the margins."}}}},
+        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"signature": "abc"}}}},
+        {"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "Answer"}}},
+        {"messageStop": {"stopReason": "end_turn"}},
+    ]
+    out = list(make(events, monkeypatch).stream("m", [], [], [], 100))
+    assert [e["text"] for e in out if e["type"] == "thinking_delta"] == ["First, ", "the margins."]
+    assert out[-1]["content"] == [
+        {"reasoningContent": {"reasoningText": {"text": "First, the margins.", "signature": "abc"}}},
+        {"text": "Answer"},
+    ]
+def test_reasoning_without_a_signature_is_not_kept(monkeypatch):
+    events = [{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": "x"}}}},
+              {"messageStop": {"stopReason": "end_turn"}}]
+    assert list(make(events, monkeypatch).stream("m", [], [], [], 100))[-1]["content"] == []
+def test_summarized_thinking_is_requested_unless_switched_off(monkeypatch):
+    class Capture(FakeClient):
+        def converse_stream(self, **kwargs):
+            self.kwargs = kwargs
+            return super().converse_stream(**kwargs)
+    llm = make([{"messageStop": {"stopReason": "end_turn"}}], monkeypatch)
+    llm.client = Capture([{"messageStop": {"stopReason": "end_turn"}}])
+    list(llm.stream("m", [], [], [], 100))
+    assert llm.client.kwargs["additionalModelRequestFields"] == {"thinking": {"type": "adaptive", "display": "summarized"}}
+    llm.show_thinking = False
+    list(llm.stream("m", [], [], [], 100))
+    assert "additionalModelRequestFields" not in llm.client.kwargs
 # --- credential pre-check and profile selection ---
 import pytest
 from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound

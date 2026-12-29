@@ -1,6 +1,7 @@
-import { AlertTriangle, Check, Loader2, Wrench } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertTriangle, Brain, Check, ChevronRight, Loader2, Wrench } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage, Chip, ToolStep } from '../types'
+import { Markdown } from './Markdown'
 
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const base = (p: unknown) => String(p ?? '').split('/').pop()
@@ -112,7 +113,7 @@ export function WorkingBar({ message }: { message: ChatMessage }) {
   const quiet = now - (message.lastEventAt ?? now)
   let activity = 'Working'
   if (running) activity = describeStep(running).label
-  else if (!message.text) activity = quiet > 8000 ? 'The model is thinking' : 'Working'
+  else if (!message.text) activity = message.thinking || quiet > 8000 ? 'Thinking' : 'Working'
   else activity = 'Writing the answer'
   return (
     <div className="working">
@@ -120,6 +121,30 @@ export function WorkingBar({ message }: { message: ChatMessage }) {
       <span className="working-activity">{activity}</span>
       <span className="working-time">{clock(now - (message.startedAt ?? now))}</span>
       {quiet > 8000 && <span className="working-quiet">no update for {clock(quiet)}, still running</span>}
+    </div>
+  )
+}
+
+/** The model's reasoning. Open and following along while it thinks, folded away once the answer starts. */
+export function Thinking({ text, live }: { text: string; live: boolean }) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const open = userOpen ?? live
+  useEffect(() => {
+    if (live && open && body.current) body.current.scrollTop = body.current.scrollHeight
+  }, [text, live, open])
+  return (
+    <div className={`thinking${live ? ' live' : ''}`}>
+      <button className="thinking-head" onClick={() => setUserOpen(!open)} aria-expanded={open}>
+        <ChevronRight size={13} className={open ? 'open' : ''} />
+        <Brain size={13} />
+        {live ? 'Thinking…' : 'Thought process'}
+      </button>
+      {open && (
+        <div className="thinking-body" ref={body}>
+          <Markdown text={text} />
+        </div>
+      )}
     </div>
   )
 }

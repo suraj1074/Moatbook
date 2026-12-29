@@ -35,11 +35,11 @@ export const api = {
 
   listChats: (key: string) => fetch(`/api/chats/${encodeURIComponent(key)}`).then((r) => json<{ chats: ChatMeta[] }>(r)),
 
-  createChat: (key: string, title: string, messages: ChatMessage[] = []) =>
+  createChat: (key: string, title: string) =>
     fetch(`/api/chats/${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, messages }),
+      body: JSON.stringify({ title }),
     }).then((r) => json<{ id: string; title: string; created: string; updated: string; messages: ChatMessage[] }>(r)),
 
   getChat: (key: string, id: string) =>

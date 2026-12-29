@@ -73,6 +73,29 @@ def test_loop_runs_tool_and_feeds_result_back(ws, settings):
     assert "2: beta" in result["content"][0]["text"]
 
 
+def test_loop_streams_thinking_and_hands_it_back_with_tool_results(ws, settings):
+    ws.create_stock("TCS")
+    think1 = {"reasoningContent": {"reasoningText": {"text": "Check the file first.", "signature": "sig1"}}}
+    think2 = {"reasoningContent": {"reasoningText": {"text": "Beta it is.", "signature": "sig2"}}}
+    llm = FakeLLM([
+        [think1, {"toolUse": {"toolUseId": "t1", "name": "list_files", "input": {}}}],
+        [think2, {"text": "Done."}],
+    ])
+    events = list(run_agent(ws, llm, settings, ChatRequest(messages=[msg("user", "x")], context={"stock": "TCS"})))
+    thinking = [e["text"] for e in events if e["type"] == "thinking_delta"]
+    assert thinking == ["Check the file first.", "\n\n", "Beta it is."]   # later reasoning starts a new paragraph
+    assistant = llm.calls[1]["messages"][-2]
+    assert assistant["role"] == "assistant" and assistant["content"][0] == think1   # signature kept for the model
+def test_loop_ignores_a_reply_that_was_cut_off_while_thinking(ws, settings):
+    class CutOff(FakeLLM):
+        def stream(self, *a, **k):
+            self.calls.append({})
+            yield {"type": "message", "content": [{"reasoningContent": {"reasoningText": {"text": "hmm", "signature": "s"}}}],
+                   "stop_reason": "max_tokens", "usage": {}}
+    llm = CutOff([])
+    events = list(run_agent(ws, llm, settings, ChatRequest(messages=[msg("user", "x")])))
+    assert len(llm.calls) == 1   # no automatic "continue" on a reply that holds no text
+    assert any(e["type"] == "error" and "cut off" in e["message"] for e in events)
 def test_loop_reports_tool_errors_to_model_and_continues(ws, settings):
     llm = FakeLLM([
         [{"toolUse": {"toolUseId": "t1", "name": "read_file", "input": {"path": "../../etc/passwd"}}}],

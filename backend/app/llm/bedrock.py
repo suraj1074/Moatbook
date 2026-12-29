@@ -29,8 +29,8 @@ class LLM(Protocol):
         tools: list[dict],
         max_tokens: int,
     ) -> Iterator[dict]:
-        """Yield {"type": "text_delta", "text": str} events, then one final
-        {"type": "message", "content": [...], "stop_reason": str, "usage": dict}."""
+        """Yield {"type": "text_delta", "text": str} and {"type": "thinking_delta", "text": str} events,
+        then one final {"type": "message", "content": [...], "stop_reason": str, "usage": dict}."""
         ...
 
 
@@ -78,8 +78,12 @@ def check_credentials(session: boto3.Session, region: str, profile: str | None =
         raise LLMError(f"AWS credentials could not be used: {err}. {_refresh_hint(profile)}") from err
 
 
+# Claude 5 models think adaptively by default but return the reasoning text empty ("display": "omitted").
+# Asking for summaries is what makes the reasoning arrive, so the UI can show it while the model works.
+THINKING_FIELDS = {"thinking": {"type": "adaptive", "display": "summarized"}}
 class BedrockLLM:
-    def __init__(self, region: str | None = None, profile: str | None = None) -> None:
+    show_thinking = True
+    def __init__(self, region: str | None = None, profile: str | None = None, show_thinking: bool = True) -> None:
         # profile=None falls back to boto3's chain, which honours the AWS_PROFILE environment variable.
         try:
             session = boto3.Session(profile_name=profile)
@@ -87,6 +91,7 @@ class BedrockLLM:
             raise _friendly(err, profile) from err
         region = region or session.region_name or "us-west-2"
         self.profile = profile
+        self.show_thinking = show_thinking
         # Verify the credentials before any Bedrock call. A new client is built per request,
         # so refreshed credentials are picked up without a restart.
         check_credentials(session, region, profile)
@@ -112,6 +117,8 @@ class BedrockLLM:
         }
         if tools:
             kwargs["toolConfig"] = {"tools": tools}
+        if self.show_thinking:
+            kwargs["additionalModelRequestFields"] = THINKING_FIELDS
         try:
             response = self.client.converse_stream(**kwargs)
             blocks: dict[int, dict] = {}
@@ -131,7 +138,17 @@ class BedrockLLM:
                 elif "contentBlockDelta" in event:
                     d = event["contentBlockDelta"]
                     idx, delta = d["contentBlockIndex"], d["delta"]
-                    if "text" in delta:
+                    if "reasoningContent" in delta:
+                        part = delta["reasoningContent"]
+                        blk = blocks.setdefault(idx, {"kind": "reasoning", "text": "", "signature": None, "redacted": None})
+                        if part.get("text"):
+                            blk["text"] += part["text"]
+                            yield {"type": "thinking_delta", "text": part["text"]}
+                        if part.get("signature"):
+                            blk["signature"] = part["signature"]
+                        if part.get("redactedContent"):
+                            blk["redacted"] = part["redactedContent"]
+                    elif "text" in delta:
                         blk = blocks.setdefault(idx, {"kind": "text", "text": ""})
                         blk["text"] += delta["text"]
                         yield {"type": "text_delta", "text": delta["text"]}
@@ -159,6 +176,12 @@ class BedrockLLM:
             if blk["kind"] == "text":
                 if blk["text"].strip():
                     content.append({"text": blk["text"]})
+            elif blk["kind"] == "reasoning":
+                # Sent back unchanged with the tool results, as Claude requires; without a signature it cannot be.
+                if blk["redacted"]:
+                    content.append({"reasoningContent": {"redactedContent": blk["redacted"]}})
+                elif blk["signature"]:
+                    content.append({"reasoningContent": {"reasoningText": {"text": blk["text"], "signature": blk["signature"]}}})
             else:
                 try:
                     tool_input = json.loads(blk["raw"]) if blk["raw"].strip() else {}

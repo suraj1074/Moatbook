@@ -98,10 +98,12 @@ def run_agent(
     emitted_text = False
     continuations = 0
     joining = False   # the next text continues a reply that was cut off, so no paragraph break
+    emitted_thinking = False
 
     for _step in range(settings.max_agent_steps):
         final = None
         step_started = False
+        thinking_started = False
         shrink_history(messages)
         for event in llm.stream(spec.id, system, with_cache_point(messages), tools, settings.max_output_tokens):
             if event["type"] == "text_delta":
@@ -110,6 +112,12 @@ def run_agent(
                     yield {"type": "text_delta", "text": "\n\n"}
                 step_started = emitted_text = True
                 joining = False
+                yield event
+            elif event["type"] == "thinking_delta":
+                # Reasoning from a later step is a new paragraph, not a continuation of the previous one.
+                if emitted_thinking and not thinking_started:
+                    yield {"type": "thinking_delta", "text": "\n\n"}
+                thinking_started = emitted_thinking = True
                 yield event
             elif event["type"] == "tool_progress":
                 yield event  # a long tool call (e.g. a big file) is still being written
@@ -126,10 +134,12 @@ def run_agent(
         totals["cache_write"] += usage.get("cacheWriteInputTokens", 0)
 
         tool_uses = [b["toolUse"] for b in final["content"] if "toolUse" in b]
-        if final["content"]:
+        # A reply that is only reasoning (cut off while thinking) has nothing to continue from, so it is not kept.
+        has_output = any("text" in b or "toolUse" in b for b in final["content"])
+        if has_output:
             messages.append({"role": "assistant", "content": final["content"]})
         cut_off = final["stop_reason"] == "max_tokens"
-        if cut_off and not tool_uses and final["content"] and continuations < MAX_CONTINUATIONS:
+        if cut_off and not tool_uses and has_output and continuations < MAX_CONTINUATIONS:
             continuations += 1
             joining = True
             messages.append({"role": "user", "content": [{"text": CONTINUE_PROMPT}]})

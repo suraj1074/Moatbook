@@ -21,7 +21,9 @@ class FakeLLM:
         self.calls.append({"model_id": model_id, "system": system, "messages": list(messages), "tools": tools})
         content = self.turns.pop(0)
         for block in content:
-            if "text" in block:
+            if "reasoningContent" in block:
+                yield {"type": "thinking_delta", "text": block["reasoningContent"]["reasoningText"]["text"]}
+            elif "text" in block:
                 yield {"type": "text_delta", "text": block["text"]}
         has_tool = any("toolUse" in b for b in content)
         yield {
