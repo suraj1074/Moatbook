@@ -7,6 +7,7 @@ protected, and sources/ and archived_thesis/ are read-only.
 """
 from __future__ import annotations
 
+import datetime as dt
 import difflib
 from dataclasses import dataclass
 from pathlib import Path
@@ -144,7 +145,6 @@ def write_document(ws: Workspace, settings: Settings, path: str, content: str, s
 
 def archive_thesis(ws: Workspace, stock: str, today: str | None = None) -> str:
     """Copy the current thesis.md to archived_thesis/thesis-<date>.md (created on first use). Returns the new path."""
-    import datetime as dt
 
     symbol = ws.valid_stock((stock or "").strip().upper())
     if symbol is None:

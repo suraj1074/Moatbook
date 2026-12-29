@@ -95,3 +95,50 @@ def test_the_tool_descriptions_state_the_configured_limits(settings):
     settings.tool_max_pdf_pages, settings.tool_max_search_hits = 3, 7
     text = str(tool_specs(settings))
     assert "at most 3 pages per call" in text and "max 7" in text
+
+
+# ------------------------------------------------------------------ bad input, big files, defaults, threads
+def test_a_bad_number_gets_a_helpful_message(ws, settings, make_pdf):
+    ws.create_stock("TCS")
+    (ws.root / "stocks/TCS/research/n.md").write_text("a\nb")
+    make_pdf(ws.root / "stocks/TCS/sources/a.pdf", ["x"])
+    with pytest.raises(ToolError, match="start_page must be a whole number, not 'abc'"):
+        run_tool(ws, settings, "read_pdf_pages", {"path": "stocks/TCS/sources/a.pdf", "start_page": "abc"})
+    with pytest.raises(ToolError, match="end_line must be a whole number"):
+        run_tool(ws, settings, "read_file", {"path": "stocks/TCS/research/n.md", "end_line": "x"})
+    with pytest.raises(ToolError, match="max_hits must be a whole number"):
+        run_tool(ws, settings, "search_in_file", {"path": "stocks/TCS/research/n.md", "query": "a", "max_hits": "many"})
+    assert "2: b" in run_tool(ws, settings, "read_file", {"path": "stocks/TCS/research/n.md", "start_line": "2"})   # "2" is fine
+
+
+def test_a_text_file_over_the_size_limit_is_refused(ws, settings):
+    ws.create_stock("TCS")
+    (ws.root / "stocks/TCS/research/big.csv").write_text("x" * 1_200_000)
+    settings.tool_max_file_mb = 1
+    with pytest.raises(ToolError, match="over the 1 MB limit"):
+        read_file(ws, settings, "stocks/TCS/research/big.csv")
+    with pytest.raises(ToolError, match="over the 1 MB limit"):
+        search_in_file(ws, settings, "stocks/TCS/research/big.csv", "x")
+
+
+def test_defaults_for_pages_and_hits_come_from_settings(ws, settings, make_pdf):
+    ws.create_stock("TCS")
+    make_pdf(ws.root / "stocks/TCS/sources/a.pdf", [f"match {i}" for i in range(1, 9)])
+    settings.tool_default_pdf_pages = 2
+    assert "pages 1-2 of 8" in read_pdf_pages(ws, settings, "stocks/TCS/sources/a.pdf")
+    settings.tool_default_search_hits = 3
+    hits = search_in_file(ws, settings, "stocks/TCS/sources/a.pdf", "match")
+    assert len([l for l in hits.splitlines() if l.startswith("p.")]) == 3
+    assert "Default start_page + 1" in str(tool_specs(settings)) and "Default 3" in str(tool_specs(settings))
+
+
+def test_the_pdf_cache_survives_many_threads(ws, settings, make_pdf):
+    from concurrent.futures import ThreadPoolExecutor
+    ws.create_stock("TCS")
+    settings.pdf_cache_size = 2
+    names = [f"stocks/TCS/sources/{i}.pdf" for i in range(6)]
+    for n in names:
+        make_pdf(ws.root / n, [n])
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda n: read_pdf_pages(ws, settings, n), names * 10))
+    assert all("page 1" in r for r in results) and len(tools._PDF_CACHE) <= 2

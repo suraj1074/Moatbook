@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
@@ -20,22 +21,25 @@ class ToolError(Exception):
 
 # ---------------------------------------------------------------- PDF text cache
 _PDF_CACHE: OrderedDict[tuple[str, int, int], list[str]] = OrderedDict()
+_PDF_LOCK = threading.Lock()   # chats run in separate threads and share this cache
 
 
 def pdf_pages(path: Path, cache_size: int) -> list[str]:
     stat = path.stat()
     key = (str(path), stat.st_mtime_ns, stat.st_size)
-    if key in _PDF_CACHE:
-        _PDF_CACHE.move_to_end(key)
-        return _PDF_CACHE[key]
+    with _PDF_LOCK:
+        if key in _PDF_CACHE:
+            _PDF_CACHE.move_to_end(key)
+            return _PDF_CACHE[key]
     try:
         with pymupdf.open(path) as doc:
             pages = [page.get_text("text") for page in doc]
     except Exception as exc:  # noqa: BLE001 - corrupt or encrypted PDFs
         raise ToolError(f"Could not open PDF: {exc}") from exc
-    _PDF_CACHE[key] = pages
-    while len(_PDF_CACHE) > cache_size:
-        _PDF_CACHE.popitem(last=False)
+    with _PDF_LOCK:   # the slow part, reading the PDF, happens outside the lock
+        _PDF_CACHE[key] = pages
+        while len(_PDF_CACHE) > cache_size:
+            _PDF_CACHE.popitem(last=False)
     return pages
 
 
@@ -47,6 +51,20 @@ def _resolve_file(ws: Workspace, path: str) -> Path:
     if not p.is_file():
         raise ToolError(f"Not a file: {path}")
     return p
+
+
+def _whole_number(value: Any, name: str) -> int:
+    """Models sometimes send "3" or "abc" for a number. Say what is wrong instead of failing with a vague error."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise ToolError(f"{name} must be a whole number, not {value!r}.") from None
+
+
+def _check_text_size(p: Path, path: str, settings: Settings) -> None:
+    limit = settings.tool_max_file_mb * 1024 * 1024
+    if p.stat().st_size > limit:
+        raise ToolError(f"{path} is {p.stat().st_size / 1024 / 1024:.1f} MB, over the {settings.tool_max_file_mb} MB limit for reading text files.")
 
 
 def _clip(text: str, limit: int) -> str:
@@ -81,9 +99,10 @@ def read_file(ws: Workspace, settings: Settings, path: str, start_line: int = 1,
         raise ToolError("This is a PDF. Use read_pdf_pages or search_in_file.")
     if p.suffix.lower() not in TEXT_EXTS:
         raise ToolError(f"Cannot read {p.suffix or 'this'} files as text.")
+    _check_text_size(p, path, settings)
     lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-    start = max(int(start_line), 1)
-    end = min(int(end_line), len(lines)) if end_line else len(lines)
+    start = max(_whole_number(start_line, "start_line"), 1)
+    end = min(_whole_number(end_line, "end_line"), len(lines)) if end_line else len(lines)
     body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(start, end + 1))
     return _clip(f"{path} - lines {start}-{end} of {len(lines)}\n{body}", settings.tool_max_chars)
 
@@ -94,10 +113,11 @@ def read_pdf_pages(ws: Workspace, settings: Settings, path: str, start_page: int
         raise ToolError("Not a PDF. Use read_file.")
     pages = pdf_pages(p, settings.pdf_cache_size)
     total = len(pages)
-    start = max(int(start_page), 1)
+    start = max(_whole_number(start_page, "start_page"), 1)
     if start > total:
         raise ToolError(f"{path} has only {total} pages.")
-    end = min(int(end_page) if end_page else start + 4, total, start + settings.tool_max_pdf_pages - 1)
+    default_end = start + min(settings.tool_default_pdf_pages, settings.tool_max_pdf_pages) - 1
+    end = min(_whole_number(end_page, "end_page") if end_page else default_end, total, start + settings.tool_max_pdf_pages - 1)
     out = [f"{path} - pages {start}-{end} of {total}"]
     for n in range(start, end + 1):
         text = pages[n - 1].strip()
@@ -110,12 +130,13 @@ def _snippet(text: str, match: re.Match, width: int = 140) -> str:
     return re.sub(r"\s+", " ", text[s:e]).strip()
 
 
-def search_in_file(ws: Workspace, settings: Settings, path: str, query: str, max_hits: int = 15) -> str:
+def search_in_file(ws: Workspace, settings: Settings, path: str, query: str, max_hits: int | None = None) -> str:
     p = _resolve_file(ws, path)
     query = (query or "").strip()
     if not query:
         raise ToolError("query is empty")
-    max_hits = max(1, min(int(max_hits), settings.tool_max_search_hits))
+    wanted = _whole_number(max_hits, "max_hits") if max_hits else settings.tool_default_search_hits
+    max_hits = max(1, min(wanted, settings.tool_max_search_hits))
     phrase = re.compile(re.escape(query), re.IGNORECASE)
     words = [re.compile(re.escape(w), re.IGNORECASE) for w in query.split() if len(w) > 2]
 
@@ -137,6 +158,7 @@ def search_in_file(ws: Workspace, settings: Settings, path: str, query: str, max
         return _clip("\n".join(lines), settings.tool_max_chars)
 
     if p.suffix.lower() in TEXT_EXTS:
+        _check_text_size(p, path, settings)
         text_lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
         hits = [(i, line) for i, line in enumerate(text_lines, 1) if phrase.search(line)]
         if not hits:
@@ -193,7 +215,7 @@ def tool_specs(settings: Settings) -> list[dict]:
             {
                 "path": {"type": "string"},
                 "start_page": {"type": "integer", "description": "First page, 1-based. Default 1."},
-                "end_page": {"type": "integer", "description": "Last page, inclusive. Default start_page + 4."},
+                "end_page": {"type": "integer", "description": f"Last page, inclusive. Default start_page + {min(settings.tool_default_pdf_pages, settings.tool_max_pdf_pages) - 1}."},
             },
             ["path"],
         ),
@@ -204,7 +226,7 @@ def tool_specs(settings: Settings) -> list[dict]:
             {
                 "path": {"type": "string"},
                 "query": {"type": "string", "description": "A word or phrase, e.g. 'net interest margin'."},
-                "max_hits": {"type": "integer", "description": f"Default 15, max {settings.tool_max_search_hits}."},
+                "max_hits": {"type": "integer", "description": f"Default {settings.tool_default_search_hits}, max {settings.tool_max_search_hits}."},
             },
             ["path", "query"],
         ),
