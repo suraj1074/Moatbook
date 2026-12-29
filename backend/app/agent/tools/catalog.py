@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 from app.agent.tools.base import Tool, ToolContext
-from app.agent.tools.edit import ArchiveThesis, EditFile, WriteFile
+from app.agent.tools.edit import EditFile, WriteFile
 from app.agent.tools.files import ListFiles, ReadFile
-from app.agent.tools.pdf import ReadPdfPages
 from app.agent.tools.search import SearchInFile
 
 
@@ -13,11 +12,9 @@ def static_tools() -> list[Tool]:
     return [
         ListFiles(),
         ReadFile(),
-        ReadPdfPages(),
         SearchInFile(),
         EditFile(),
         WriteFile(),
-        ArchiveThesis(),
     ]
 
 

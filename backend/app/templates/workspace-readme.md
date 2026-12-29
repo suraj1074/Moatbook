@@ -14,7 +14,6 @@ stocks/
       annual-reports/  concalls/  presentations/  announcements/  other/
     research/            the AI's rough-work folder: first look, hypotheses, deep-dive agenda and notes.
                          Anything the AI writes that is not thesis, tracking or custom ratios goes here.
-    archived_thesis/     older thesis versions (appears when a new version starts)
 ```
 
 ## Adding documents

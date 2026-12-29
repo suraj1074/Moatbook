@@ -6,16 +6,34 @@ class in its own module and add it to catalog.py. Nothing else needs to know abo
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from app.config import Settings
-from app.edits import EditResult
 from app.workspace import Workspace, WorkspaceError
 
 
 class ToolError(Exception):
     """A problem the model should see and work around (bad path, wrong file type, ...)."""
+
+
+@dataclass
+class EditResult:
+    """A change the AI made to a document. The UI shows it to the user as a diff."""
+
+    path: str
+    summary: str
+    diff: str
+    additions: int
+    deletions: int
+    created: bool = False
+
+    def event(self) -> dict:
+        return {
+            "type": "file_edited", "path": self.path, "summary": self.summary, "diff": self.diff,
+            "additions": self.additions, "deletions": self.deletions, "created": self.created,
+        }
 
 
 class ToolContext:

@@ -1,6 +1,10 @@
 import pytest
 
-from app.edits import EditError, archive_thesis, edit_file, write_document
+
+from app.agent.tools.base import ToolError
+
+
+from app.agent.tools.edit import edit_file, write_document
 
 
 @pytest.fixture
@@ -30,16 +34,16 @@ def test_replace_exact_text(stock, settings):
 
 def test_text_must_match_exactly_once(stock, settings):
     (stock.root / NOTE).write_text("x\nx\ny\n")
-    with pytest.raises(EditError, match="matches 2 places"):
+    with pytest.raises(ToolError, match="matches 2 places"):
         edit_file(stock, settings, NOTE, [E("x", "z")])
-    with pytest.raises(EditError, match="not found"):
+    with pytest.raises(ToolError, match="not found"):
         edit_file(stock, settings, NOTE, [E("missing", "z")])
     assert read(stock, NOTE) == "x\nx\ny\n"
 
 
 def test_failed_second_edit_changes_nothing(stock, settings):
     (stock.root / NOTE).write_text("one\ntwo\n")
-    with pytest.raises(EditError):
+    with pytest.raises(ToolError):
         edit_file(stock, settings, NOTE, [E("one", "1"), E("nope", "x")])
     assert read(stock, NOTE) == "one\ntwo\n"
 
@@ -54,9 +58,9 @@ def test_append_and_create(stock, settings):
 
 def test_no_op_and_size_cap(stock, settings):
     (stock.root / NOTE).write_text("a\n")
-    with pytest.raises(EditError, match="changes nothing"):
+    with pytest.raises(ToolError, match="changes nothing"):
         edit_file(stock, settings, NOTE, [E("a", "a")])
-    with pytest.raises(EditError, match="exceed"):
+    with pytest.raises(ToolError, match="exceed"):
         edit_file(stock, settings, "stocks/POLYCAB/research/big.md", [E("", "x" * 250_000)])
 
 
@@ -69,17 +73,16 @@ def test_no_op_and_size_cap(stock, settings):
     "../outside.md",
     "/etc/passwd.md",
     "stocks/POLYCAB/.hidden.md",
-    "stocks/POLYCAB/archived_thesis/thesis-v1-2026-01-01.md",
 ])
 def test_paths_the_model_may_not_write(stock, path, settings):
-    with pytest.raises(EditError):
+    with pytest.raises(ToolError):
         edit_file(stock, settings, path, [E("", "x")])
 
 
 def test_only_the_raw_screener_file_is_protected(stock, settings):
-    with pytest.raises(EditError, match="refresh_financials"):
+    with pytest.raises(ToolError, match="refresh_financials"):
         edit_file(stock, settings, "stocks/POLYCAB/financials/screener.md", [E("", "sneaky line")])
-    with pytest.raises(EditError, match="refresh_financials"):
+    with pytest.raises(ToolError, match="refresh_financials"):
         write_document(stock, settings, "stocks/POLYCAB/financials/screener.md", "x")
     # the code does not gate thesis.md / tracking.md: waiting for the user's yes is a rule in the prompt
     edit_file(stock, settings, "stocks/POLYCAB/thesis.md", [E("", "an appended line")])
@@ -99,30 +102,15 @@ def test_write_file_replaces_a_whole_document_and_reports_the_diff(stock, settin
 
 def test_write_file_creates_new_notes_and_refuses_pointless_or_dangerous_writes(stock, settings):
     assert write_document(stock, settings, "stocks/POLYCAB/research/new.md", "# note").created is True
-    with pytest.raises(EditError, match="empty"):
+    with pytest.raises(ToolError, match="empty"):
         write_document(stock, settings, "stocks/POLYCAB/thesis.md", "   ")
-    with pytest.raises(EditError, match="exactly this content"):
+    with pytest.raises(ToolError, match="exactly this content"):
         write_document(stock, settings, "stocks/POLYCAB/research/new.md", "# note")
-    for path in ("stocks/POLYCAB/sources/a.md", "stocks/POLYCAB/archived_thesis/x.md", "stocks/POLYCAB/report.pdf", "../x.md", "stocks/NOPE/thesis.md"):
-        with pytest.raises(EditError):
+    for path in ("stocks/POLYCAB/sources/a.md", "stocks/POLYCAB/report.pdf", "../x.md", "stocks/NOPE/thesis.md"):
+        with pytest.raises(ToolError):
             write_document(stock, settings, path, "x")
 
 
-def test_archive_thesis_makes_an_exact_copy_in_its_own_folder(stock):
-    old = read(stock, "stocks/POLYCAB/thesis.md")
-    assert not (stock.root / "stocks/POLYCAB/archived_thesis").exists()
-    first = archive_thesis(stock, "polycab", today="2027-03-01")
-    second = archive_thesis(stock, "POLYCAB", today="2027-03-01")
-    assert first == "stocks/POLYCAB/archived_thesis/thesis-2027-03-01.md" and second.endswith("thesis-2027-03-01-2.md")
-    assert read(stock, first) == old
-    with pytest.raises(EditError, match="no stock folder"):
-        archive_thesis(stock, "NOPE")
-    (stock.root / "stocks/POLYCAB/thesis.md").unlink()
-    with pytest.raises(EditError, match="no thesis.md"):
-        archive_thesis(stock, "POLYCAB")
-
-
-# ------------------------------------------------------------------ what the model may write
 @pytest.mark.parametrize("path", [
     "stocks/POLYCAB/thesis.md",
     "stocks/POLYCAB/tracking.md",
@@ -142,15 +130,15 @@ def test_the_model_may_write_core_documents_and_the_research_folder(stock, setti
     "stocks/POLYCAB/financials/ideas/x.md",
 ])
 def test_everything_else_in_a_stock_folder_is_refused_and_points_to_research(stock, settings, path):
-    with pytest.raises(EditError, match="research/"):
+    with pytest.raises(ToolError, match="research/"):
         edit_file(stock, settings, path, [E("", "x")])
-    with pytest.raises(EditError, match="research/"):
+    with pytest.raises(ToolError, match="research/"):
         write_document(stock, settings, path, "x")
 
 
 def test_the_size_limits_come_from_settings(stock, settings):
     settings.edit_max_file_chars = 50
-    with pytest.raises(EditError, match="exceed 50"):
+    with pytest.raises(ToolError, match="exceed 50"):
         write_document(stock, settings, NOTE, "x" * 51)
     settings.edit_max_file_chars, settings.edit_max_diff_lines = 200_000, 5
     r = write_document(stock, settings, NOTE, "\n".join(f"line {i}" for i in range(40)))

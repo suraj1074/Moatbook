@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     # What the model's file tools return and write. These keep one tool result, and one document, within what
     # the model can usefully read in a single step.
     tool_max_chars: int = 40_000          # longest result of one tool call; more is cut with a note
-    tool_max_pdf_pages: int = 10          # most PDF pages one read_pdf_pages call returns
+    tool_max_pdf_pages: int = 10          # most PDF pages one read_file call returns
     tool_max_list_entries: int = 300      # most files or folders one list_files call returns
     tool_max_search_hits: int = 30        # most matches one search_in_file call returns
     tool_default_pdf_pages: int = 5       # pages read when the model gives no end page

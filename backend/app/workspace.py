@@ -23,8 +23,6 @@ SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9&._-]{0,29}$")
 #   sources/           original documents (mostly PDFs), kept exactly as downloaded or uploaded. Read-only for the AI.
 #   research/          the AI's rough-work folder: first look, hypotheses, deep-dive agenda and notes. Anything the AI
 #                      writes that is not thesis.md, tracking.md or custom-ratios.md goes here.
-#   archived_thesis/   older versions of thesis.md. Created only when a new thesis version starts, so it is not in
-#                      STOCK_SUBFOLDERS.
 STOCK_SUBFOLDERS = ("financials", "sources", "research")
 # Folders inside sources/, one per kind of document. Anything not clearly one of these goes in other/.
 #   annual-reports/    yearly annual reports
@@ -34,7 +32,7 @@ STOCK_SUBFOLDERS = ("financials", "sources", "research")
 #   other/             everything else, including files the user dropped without choosing a folder
 SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "other")
 DEFAULT_SOURCE_FOLDER = "other"
-FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2, "archived_thesis": 3}
+FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2}
 PINNED_FILES = {"thesis.md": 0, "tracking.md": 1}
 
 TEXT_EXTS = {".md", ".txt", ".csv", ".json"}
