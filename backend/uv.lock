@@ -1778,7 +1778,7 @@ wheels = [
 ]
 
 [[package]]
-name = "stock-analysis-backend"
+name = "moatbook-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -17,7 +17,7 @@ from app.schemas import ChatRequest, ChatUpdate, CreateStock, NewChat
 from app.mcp_bridge import McpUnavailable
 from app.workspace import SYMBOL_RE, TEXT_EXTS, Workspace, WorkspaceError
 
-log = logging.getLogger("stockai.api")
+log = logging.getLogger("moatbook.api")
 router = APIRouter(prefix="/api")
 
 

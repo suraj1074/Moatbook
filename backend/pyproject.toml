@@ -1,7 +1,7 @@
 [project]
-name = "stock-analysis-backend"
+name = "moatbook-backend"
 version = "0.1.0"
-description = "Local backend for the AI-powered stock fundamental analysis workspace"
+description = "Moatbook backend: AI research assistant for Indian stocks, with page-cited answers over annual reports and concalls"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

@@ -15,7 +15,7 @@ from app.mcp_bridge import McpBridge
 from app.schemas import ChatRequest
 from app.workspace import Workspace
 
-log = logging.getLogger("stockai.agent")
+log = logging.getLogger("moatbook.agent")
 
 CACHE_POINT = {"cachePoint": {"type": "default"}}
 SUMMARY_CHARS = 160

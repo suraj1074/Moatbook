@@ -1,6 +1,8 @@
-# Stock Analysis Workspace
+# Moatbook
 
-A private research desk for Indian stocks. Add a company, and an AI analyst (Claude on Amazon Bedrock) reads its annual reports, concall transcripts and Screener data. It answers your questions with citations that open the exact PDF page, and keeps a thesis and a tracking sheet for each company as plain Markdown files on your disk.
+**AI stock analysis for Indian equities, grounded in the documents.**
+
+Moatbook is a private research desk for NSE/BSE-listed companies. Add a company and an AI analyst (Claude on Amazon Bedrock) reads its annual reports, concall transcripts, investor presentations and [Screener.in](https://www.screener.in) data. It answers your questions with citations that open the exact PDF page, and keeps a thesis and a tracking sheet for each company as plain Markdown files on your disk.
 
 Everything runs on your machine. Only the text you chat about is sent to Bedrock.
 
@@ -8,17 +10,31 @@ Everything runs on your machine. Only the text you chat about is sent to Bedrock
 
 ## What you get
 
+Moatbook is a document-research tool, not a trading bot: it does no price prediction, signals or backtests. It helps you read, question and track the filings behind a company.
+
 - **A first look in 2–3 minutes.** Add a company and the app pulls its financials from Screener, downloads the key documents from BSE/NSE, and writes a screening report: is it worth a deep dive, what has to be true, red flags, and data gaps.
 - **Answers you can check.** Every claim cites `[file p.45]`. Click it and the PDF opens at that page.
 - **Ask while you read.** Select text in any PDF or Markdown file, click *Ask AI*, and queue as many questions as you like. Send them together and each answer cites its passage.
 - **A thesis and tracking sheet that you control.** The AI proposes changes in the chat. Nothing in `thesis.md` or `tracking.md` is rewritten until you say yes, and you then see a diff of what changed.
 - **You can see it work.** The model's reasoning streams in a *Thinking* panel, and each file it reads or writes appears as a step.
 
-![The Thinking panel and the live steps while the AI works](docs/screenshots/thinking.png)
+## From a company name to a thesis
+
+**1. Add a company.** Search by name. Moatbook pulls the financials and key documents and writes a first-look report.
+
+![Adding a company](docs/screenshots/add-company.png)
+
+**2. Get a thesis and key items to track.** After the first look, ask for a draft. You review the proposal in the chat, approve it, and get a thesis plus a tracking sheet: each item has its last four periods, a watch level and a read (on track, watch, off track).
+
+![The thesis, and the key items to track with watch levels](docs/screenshots/key-items.png)
+
+**3. Ask about anything you read.** Select a passage, click *Ask AI*, and get an answer that cites the page.
+
+![Asking a question about a selected passage](docs/screenshots/ask.png)
 
 ## Quick start
 
-You need [`uv`](https://docs.astral.sh/uv/), Node 18+, and AWS credentials that can call Claude on Amazon Bedrock.
+Clone the repo. You need [`uv`](https://docs.astral.sh/uv/), Node 18+, and AWS credentials that can call Claude on Amazon Bedrock.
 
 ```bash
 make setup    # installs dependencies, creates .env and the workspace folder
@@ -29,6 +45,13 @@ make start    # builds the UI and serves the app at http://127.0.0.1:8000
 Using a named AWS profile? Put `STOCKAI_AWS_PROFILE=my-profile` in `.env` (for SSO, run `aws sso login --profile my-profile` first). Otherwise the standard AWS credential chain is used. Credentials are checked before every chat message, so after renewing them you can just send again; no restart is needed.
 
 The models are `global.anthropic.claude-sonnet-5-5` (default), Haiku 5.5 and Opus 5.5. Enable them in the Bedrock console for your account and region.
+
+## Questions it answers well
+
+- "Summarise the key risks in the latest annual report."
+- "What did management say about margins on the last concall, and did they hit the earlier guidance?"
+- "How has cash conversion trended over five years, and what drove the dip?"
+- "Which of my thesis points does this quarter's result support or weaken?"
 
 ## Using it
 
@@ -62,7 +85,7 @@ workspace/.chats/  saved conversations (hidden from the AI)
 
 ## Configuration
 
-All settings are optional environment variables or `.env` entries (see `.env.example`).
+All settings are optional environment variables or `.env` entries (see `.env.example`). They keep the `STOCKAI_` prefix.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -88,8 +111,12 @@ All settings are optional environment variables or `.env` entries (see `.env.exa
 - Scanned PDFs have no text layer, so selection and search do not work on them. There is no OCR.
 - Figures the AI reads from call transcripts can be approximate ("~17%"). The Screener file is exact.
 - It has no live prices. It works from your workspace and the data tools.
-- The output is a screening aid for your own research, not investment advice.
+- Moatbook is a screening aid for your own research. It is not investment advice, and it is not a SEBI-registered adviser or research analyst.
 
 ## For contributors
 
 `make dev` runs the backend and the UI with hot reload (UI at http://127.0.0.1:5173). `make test` runs the backend tests and the frontend type check and tests. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised and where to change things.
+
+## License
+
+[MIT](LICENSE)

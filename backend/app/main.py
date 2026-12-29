@@ -44,7 +44,7 @@ def create_app(
         if mcp is not None:
             mcp.stop()
 
-    app = FastAPI(title="Stock Analysis Platform", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="Moatbook", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.settings = settings
     app.state.workspace = workspace
     app.state.mcp = mcp

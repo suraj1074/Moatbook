@@ -1,4 +1,4 @@
-# Architecture
+# Moatbook architecture
 
 How the code is organised, what each file does, and how a chat message travels through it.
 

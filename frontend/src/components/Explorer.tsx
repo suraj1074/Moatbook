@@ -161,8 +161,8 @@ export function Explorer({
       <div className="brand">
         <span className="brand-mark"><TrendingUp size={17} /></span>
         <span>
-          <div className="brand-name">Stock Workspace</div>
-          <div className="brand-sub">Fundamental research</div>
+          <div className="brand-name">Moatbook</div>
+          <div className="brand-sub">Indian stock research</div>
         </span>
         <span className="spacer" />
         <button className="icon-btn" title="Refresh (picks up files you copied in on disk)" onClick={onRefresh}>

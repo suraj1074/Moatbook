@@ -14,6 +14,10 @@ export function describeStep(s: ToolStep): { label: string; path?: string; page?
   if (s.status === 'running' && (s.name === 'edit_file' || s.name === 'write_file')) {
     return { label: `Writing ${path ? base(path) : 'a file'}${s.chars ? ` · ${kb(s.chars)} chars` : '…'}`, path }
   }
+  // The model is still writing the call, so the file is not known yet.
+  if (s.status === 'running' && !path && ['read_file', 'read_pdf_pages', 'search_in_file'].includes(s.name)) {
+    return { label: s.name === 'search_in_file' ? 'Searching a file…' : 'Reading a file…' }
+  }
   if (s.status === 'running' && s.name === 'download_document') {
     return { label: `Downloading ${String(i.label ?? 'document')}…` }
   }

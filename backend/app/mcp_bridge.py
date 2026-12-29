@@ -17,7 +17,7 @@ from typing import Any
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-log = logging.getLogger("stockai.mcp")
+log = logging.getLogger("moatbook.mcp")
 
 MAX_DESCRIPTION_CHARS = 1200
 RESTART_COOLDOWN_S = 30
