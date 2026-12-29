@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 300
     # Files accepted in one upload request. High on purpose: it only stops a runaway request.
     max_upload_files: int = 1000
+    # Saved chats: size cap of one chat file, and how long a chat title may be.
+    max_chat_mb: int = 8
+    max_chat_title_chars: int = 80
 
     # Screener.in / NSE data tools (run as a local MCP server) and the document downloader.
     screener_enabled: bool = True

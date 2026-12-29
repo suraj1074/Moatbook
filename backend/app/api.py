@@ -3,8 +3,9 @@ from __future__ import annotations
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
+from app import chats as chats_mod
 from app.config import Settings
-from app.schemas import CreateStock
+from app.schemas import ChatUpdate, CreateStock, NewChat
 from app.workspace import TEXT_EXTS, Workspace, WorkspaceError
 
 router = APIRouter(prefix="/api")
@@ -30,6 +31,40 @@ def models(request: Request) -> dict:
         "default": s.default_model,
         "models": [{"key": k, "label": v.label} for k, v in s.models.items()],
     }
+
+
+def _chat_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except chats_mod.ChatError as exc:
+        raise WorkspaceError(exc.message, exc.status) from exc
+
+
+@router.get("/chats/{company}")
+def list_chats(company: str, request: Request) -> dict:
+    return {"chats": _chat_call(chats_mod.list_chats, _ws(request), company)}
+
+
+@router.post("/chats/{company}", status_code=201)
+def create_chat(company: str, body: NewChat, request: Request) -> dict:
+    return _chat_call(chats_mod.create, _ws(request), _settings(request), company, body.title)
+
+
+@router.get("/chats/{company}/{chat_id}")
+def get_chat(company: str, chat_id: str, request: Request) -> dict:
+    return _chat_call(chats_mod.get, _ws(request), company, chat_id)
+
+
+@router.put("/chats/{company}/{chat_id}")
+def update_chat(company: str, chat_id: str, body: ChatUpdate, request: Request) -> dict:
+    chat = _chat_call(chats_mod.update, _ws(request), _settings(request), company, chat_id, body.title, body.messages)
+    return {k: chat[k] for k in ("id", "title", "created", "updated")} | {"count": len(chat["messages"])}
+
+
+@router.delete("/chats/{company}/{chat_id}")
+def delete_chat(company: str, chat_id: str, request: Request) -> dict:
+    _chat_call(chats_mod.delete, _ws(request), company, chat_id)
+    return {"deleted": chat_id}
 
 
 @router.get("/tree")
