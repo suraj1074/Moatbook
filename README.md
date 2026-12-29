@@ -20,17 +20,23 @@ Moatbook is a document-research tool, not a trading bot: it does no price predic
 
 ## From a company name to a thesis
 
-**1. Add a company.** Search by name. Moatbook pulls the financials and key documents and writes a first-look report.
+**1. Add a company.** Search by name. Moatbook pulls the financials and key documents from Screener and BSE/NSE, then runs a first look.
 
-![Adding a company](docs/screenshots/add-company.png)
+<img src="docs/screenshots/add-company.png" alt="Adding a company" width="480">
 
-**2. Get a thesis and key items to track.** After the first look, ask for a draft. You review the proposal in the chat, approve it, and get a thesis plus a tracking sheet: each item has its last four periods, a watch level and a read (on track, watch, off track).
+**2. Read the first look.** In about three minutes it writes a screening report plus working files you can open and edit. Here is a loss-making company, where P/E and ROCE mean nothing, so the AI picks ratios that do: cash burn, operating loss per rupee of new sales, runway.
 
-![The thesis, and the key items to track with watch levels](docs/screenshots/key-items.png)
+![Custom ratios chosen for this company](docs/screenshots/custom-ratios.png)
 
-**3. Ask about anything you read.** Select a passage, click *Ask AI*, and get an answer that cites the page.
+It also lists hypotheses, each with the evidence so far (cited to the page), what would disprove it, and how to test it.
+
+![Hypotheses with evidence, disproof and a test](docs/screenshots/hypotheses.png)
+
+**3. Ask about anything you read.** Select a passage, click *Ask AI*, and type your question. Queue several, send them together, and each answer cites the page it relied on.
 
 ![Asking a question about a selected passage](docs/screenshots/ask.png)
+
+When you are ready, ask for a thesis and tracking-sheet draft. You review it in the chat before anything is written.
 
 ## Quick start
 
