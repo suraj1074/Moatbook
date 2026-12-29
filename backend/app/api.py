@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+import json
+import logging
+from collections import OrderedDict
+
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from app import chats as chats_mod
 from app.config import Settings
 from app.schemas import ChatUpdate, CreateStock, NewChat
-from app.workspace import TEXT_EXTS, Workspace, WorkspaceError
+from app.mcp_bridge import McpUnavailable
+from app.workspace import SYMBOL_RE, TEXT_EXTS, Workspace, WorkspaceError
 
+log = logging.getLogger("moatbook.api")
 router = APIRouter(prefix="/api")
 
 
@@ -21,7 +27,11 @@ def _settings(request: Request) -> Settings:
 
 @router.get("/health")
 def health(request: Request) -> dict:
-    return {"ok": True}
+    mcp = request.app.state.mcp
+    return {
+        "ok": True,
+                "data_tools": mcp.status if mcp else "disabled",
+    }
 
 
 @router.get("/models")
@@ -70,6 +80,39 @@ def delete_chat(company: str, chat_id: str, request: Request) -> dict:
 @router.get("/tree")
 def tree(request: Request) -> dict:
     return _ws(request).tree()
+
+
+_SEARCH_CACHE: OrderedDict[str, list[dict]] = OrderedDict()
+
+
+@router.get("/companies/search")
+def search_companies(q: str, request: Request) -> dict:
+    """Look a company up by name or symbol (Screener), for the add-company dialog."""
+    q = q.strip()
+    if len(q) < 2 or len(q) > 60:
+        return {"results": [], "available": True}
+    mcp = request.app.state.mcp
+    if mcp is None or mcp.status != "ready":
+        return {"results": [], "available": False}
+    key = q.lower()
+    raw = _SEARCH_CACHE.get(key)
+    if raw is None:
+        try:
+            text, is_error = mcp.call("search_company", {"query": q}, timeout=_settings(request).company_search_timeout_s)
+            payload = json.loads(text)
+        except (McpUnavailable, ValueError):
+            return {"results": [], "available": False}
+        raw = [] if is_error or payload.get("status") == "error" else (payload.get("data") or {}).get("results", [])
+        _SEARCH_CACHE[key] = raw
+        while len(_SEARCH_CACHE) > _settings(request).company_search_cache_size:
+            _SEARCH_CACHE.popitem(last=False)
+    ws = _ws(request)
+    results = []
+    for r in raw:
+        symbol = str(r.get("symbol", "")).strip().upper()
+        if SYMBOL_RE.match(symbol):
+            results.append({"symbol": symbol, "name": str(r.get("name", symbol))[:120], "added": ws.valid_stock(symbol) is not None})
+    return {"results": results[: _settings(request).company_search_max_results], "available": True}
 
 
 @router.post("/stocks", status_code=201)

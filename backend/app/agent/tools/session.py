@@ -1,15 +1,23 @@
 """The tools available for one chat message, and the state they share while it runs."""
 from __future__ import annotations
 
-from app.agent.tools.base import ToolContext, ToolError
+from app.agent.tools.base import FetchFn, ToolContext, ToolError
 from app.agent.tools.catalog import build_tools
 from app.config import Settings
+from app.mcp_bridge import McpBridge
 from app.workspace import Workspace
 
 
 class ToolSession(ToolContext):
-    def __init__(self, ws: Workspace, settings: Settings) -> None:
-        super().__init__(ws, settings)
+    def __init__(
+        self,
+        ws: Workspace,
+        settings: Settings,
+        mcp: McpBridge | None = None,
+        fetch: FetchFn | None = None,
+        user_text: str = "",
+    ) -> None:
+        super().__init__(ws, settings, mcp, fetch, user_text)
         self.tools = build_tools(self)
         self._by_name = {t.name: t for t in self.tools}
 

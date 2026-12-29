@@ -5,13 +5,20 @@ class in its own module and add it to catalog.py. Nothing else needs to know abo
 """
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from app.config import Settings
+from app.downloader import fetch_pdf
+from app.mcp_bridge import McpBridge
 from app.workspace import Workspace, WorkspaceError
+
+FetchFn = Callable[[str, int], BinaryIO]
+URL_RE = re.compile(r"https://[^\s\"'<>\\)\]]+")
 
 
 class ToolError(Exception):
@@ -39,12 +46,23 @@ class EditResult:
 class ToolContext:
     """Everything a tool may use while serving one chat message, and where it reports what it changed.
 
-    One is made per message.
+    One is made per message, so the counters (`downloads`) start again each time.
     """
 
-    def __init__(self, ws: Workspace, settings: Settings) -> None:
+    def __init__(
+        self,
+        ws: Workspace,
+        settings: Settings,
+        mcp: McpBridge | None = None,
+        fetch: FetchFn | None = None,
+        user_text: str = "",
+    ) -> None:
         self.ws = ws
         self.settings = settings
+        self.mcp = mcp                    # the Screener data service, or None when it is switched off
+        self.fetch: FetchFn = fetch or (lambda url, max_bytes: fetch_pdf(url, max_bytes, settings))   # replaced in tests
+        self.seen_urls: set[str] = set(URL_RE.findall(user_text))   # the only URLs a download may use
+        self.downloads = 0
         self.changed: list[str] = []      # files a tool created or changed, so the UI can refresh them
         self.edits: list[EditResult] = [] # edits to show the user as diffs
 

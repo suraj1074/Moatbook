@@ -1,5 +1,8 @@
+import json
+
 def test_health_and_models(client):
-    assert client.get("/api/health").json() == {"ok": True}   # no local paths in the response
+    health = client.get("/api/health").json()
+    assert health["ok"] is True and "workspace" not in health   # no local paths in the response
     data = client.get("/api/models").json()
     assert data["default"] == "sonnet"
     assert {m["key"] for m in data["models"]} == {"sonnet", "haiku", "opus"}
@@ -108,3 +111,55 @@ def test_main_refuses_to_bind_outside_ipv4_loopback(monkeypatch):
         monkeypatch.setenv("MOATBOOK_HOST", host)
         with pytest.raises(SystemExit):
             main()
+
+
+class FakeMcp:
+    status = "ready"
+
+    def __init__(self, text):
+        self.text, self.calls = text, 0
+
+    def call(self, name, args, timeout=90):
+        self.calls += 1
+        return self.text, False
+
+
+def search_client(settings, text):
+    from fastapi.testclient import TestClient
+
+    from app.api import _SEARCH_CACHE
+    from app.main import create_app
+
+    _SEARCH_CACHE.clear()
+    mcp = FakeMcp(text)
+    return TestClient(create_app(settings, mcp=mcp), base_url="http://127.0.0.1:8000"), mcp
+
+
+def test_company_search_returns_symbols_marks_added_and_caches(settings):
+    reply = json.dumps({"status": "ok", "data": {"results": [
+        {"symbol": "POLYCAB", "name": "Polycab India Ltd"},
+        {"symbol": "bad symbol!", "name": "Junk"},
+        {"symbol": "KEI", "name": "KEI Industries Ltd"},
+    ]}})
+    client, mcp = search_client(settings, reply)
+    client.post("/api/stocks", json={"symbol": "KEI"})
+    body = client.get("/api/companies/search", params={"q": "cab"}).json()
+    assert body["available"] is True
+    assert body["results"] == [
+        {"symbol": "POLYCAB", "name": "Polycab India Ltd", "added": False},
+        {"symbol": "KEI", "name": "KEI Industries Ltd", "added": True},
+    ]
+    client.get("/api/companies/search", params={"q": "CAB"})
+    assert mcp.calls == 1                      # second lookup served from the cache
+
+
+def test_company_search_without_data_tools_or_short_query(client, settings):
+    assert client.get("/api/companies/search", params={"q": "poly"}).json() == {"results": [], "available": False}
+    c2, mcp = search_client(settings, "{}")
+    assert c2.get("/api/companies/search", params={"q": "p"}).json() == {"results": [], "available": True}
+    assert mcp.calls == 0
+
+
+def test_company_search_upstream_error_gives_empty_list(settings):
+    client, _ = search_client(settings, json.dumps({"status": "error", "reason": "down"}))
+    assert client.get("/api/companies/search", params={"q": "polycab"}).json() == {"results": [], "available": True}
