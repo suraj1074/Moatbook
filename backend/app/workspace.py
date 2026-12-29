@@ -13,11 +13,25 @@ import secrets
 from pathlib import Path
 from typing import BinaryIO
 
+# Starting texts for new files. They live in app/templates/ so they can be edited without touching code.
+TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9&._-]{0,29}$")
 
-# Created inside every new stock folder. archived_thesis/ is created later, only when a new thesis version starts.
+# What each folder in stocks/<SYMBOL>/ is for (the AI is told the same in its prompts):
+#   financials/        numbers. screener.md is raw Screener data written by code and never edited by the AI;
+#                      custom-ratios.md holds ratios the AI picks for this particular company.
+#   sources/           original documents (mostly PDFs), kept exactly as downloaded or uploaded. Read-only for the AI.
+#   research/          the AI's rough-work folder: first look, hypotheses, deep-dive agenda and notes. Anything the AI
+#                      writes that is not thesis.md, tracking.md or custom-ratios.md goes here.
+#   archived_thesis/   older versions of thesis.md. Created only when a new thesis version starts, so it is not in
+#                      STOCK_SUBFOLDERS.
 STOCK_SUBFOLDERS = ("financials", "sources", "research")
-# Original documents are filed by type; anything not clearly one of these goes in other/.
+# Folders inside sources/, one per kind of document. Anything not clearly one of these goes in other/.
+#   annual-reports/    yearly annual reports
+#   concalls/          earnings-call transcripts
+#   presentations/     investor presentations and decks
+#   announcements/     exchange filings and press releases (results, rating changes, acquisitions)
+#   other/             everything else, including files the user dropped without choosing a folder
 SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "other")
 DEFAULT_SOURCE_FOLDER = "other"
 FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2, "archived_thesis": 3}
@@ -29,71 +43,8 @@ UPLOAD_EXTS = {
     ".xlsx", ".xls", ".docx", ".pptx", ".html", ".htm",
 }
 
-THESIS_TEMPLATE = """# {symbol} - Thesis
-
-Version: v1 · Last updated: {today}
-
-{company}## Thesis
-_Not written yet. Run /first-look, then ask for a thesis and tracking update to draft this._
-
-## Why it could work
--
-
-## What could go wrong
--
-
-## Valuation view
--
-
-## What would change my mind
--
-
-## Change log
-| Date | Change | Source |
-|------|--------|--------|
-| {today} | Created | - |
-"""
-
-TRACKING_TEMPLATE = """# {symbol} - Tracking
-
-Last reviewed: {today}
-
-## Key items to track
-
-_Empty until the first reassessment. Items go in a Quarterly and an Annual table with real period headers (for example Q1FY27 ... Q2FY27)._
-
-## Risks
-| Risk | Severity | Signal to watch | Status | Source |
-|------|----------|-----------------|--------|--------|
-
-## Recent developments
-| Date | Development | Why it matters | Thesis effect | Source |
-|------|-------------|----------------|---------------|--------|
-"""
-
-WORKSPACE_README = """# Research workspace
-
-Everything here is a plain file. Back it up, edit it in any editor, or put it under git.
-
-```
-stocks/
-  <SYMBOL>/
-    thesis.md            short thesis (aim for 1,000 words or less). Loaded into every chat.
-    tracking.md          key items over time, risks, recent developments. Loaded into every chat.
-    financials/
-      screener.md        raw Screener data, written by the app (edits are overwritten on refresh)
-      custom-ratios.md   company-specific ratios
-    sources/             original documents, filed by type
-      annual-reports/  concalls/  presentations/  announcements/  other/
-    research/            rough work: first look, hypotheses, deep-dive agenda and notes
-    archived_thesis/     older thesis versions (appears when a new version starts)
-```
-
-## Adding documents
-
-* In the app: drag files onto the subfolder they belong in (for example `concalls/`), or use its upload icon. Files dropped on the company or on `sources/` go to `sources/other/`.
-* On disk: copy files into `stocks/<SYMBOL>/sources/<type>/`, then press refresh in the app.
-"""
+def load_template(name: str) -> str:
+    return (TEMPLATE_DIR / name).read_text(encoding="utf-8")
 
 
 class WorkspaceError(Exception):
@@ -130,7 +81,7 @@ class Workspace:
         (self.root / "stocks").mkdir(parents=True, exist_ok=True)
         readme = self.root / "README.md"
         if not readme.exists():
-            readme.write_text(WORKSPACE_README, encoding="utf-8")
+            readme.write_text(load_template("workspace-readme.md"), encoding="utf-8")
         return self.root
 
     # ----- paths -----
@@ -235,9 +186,9 @@ class Workspace:
         clean_name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", name or "")).strip()
         company = f"Company: {clean_name}\n\n" if clean_name else ""
         (stock_dir / "thesis.md").write_text(
-            THESIS_TEMPLATE.format(symbol=symbol, today=today, company=company), encoding="utf-8"
+            load_template("thesis.md").format(symbol=symbol, today=today, company=company), encoding="utf-8"
         )
-        (stock_dir / "tracking.md").write_text(TRACKING_TEMPLATE.format(symbol=symbol, today=today), encoding="utf-8")
+        (stock_dir / "tracking.md").write_text(load_template("tracking.md").format(symbol=symbol, today=today), encoding="utf-8")
         return symbol
 
     # ----- reading -----

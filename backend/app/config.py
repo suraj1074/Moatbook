@@ -8,7 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+# IPv6 ([::1]) is left out on purpose: Starlette's host check cannot parse bracketed addresses.
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 
 
 class ModelSpec(BaseModel):
@@ -51,6 +52,8 @@ class Settings(BaseSettings):
     # Ask Claude for a summary of its reasoning and stream it to the chat while it works.
     show_thinking: bool = True
     max_upload_mb: int = 300
+    # Files accepted in one upload request. High on purpose: it only stops a runaway request.
+    max_upload_files: int = 1000
 
     # Screener.in / NSE data tools (run as a local MCP server) and the document downloader.
     screener_enabled: bool = True

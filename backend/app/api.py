@@ -20,7 +20,7 @@ def _settings(request: Request) -> Settings:
 
 @router.get("/health")
 def health(request: Request) -> dict:
-    return {"ok": True, "workspace": str(_ws(request).root)}
+    return {"ok": True}
 
 
 @router.get("/models")
@@ -66,6 +66,8 @@ def raw(path: str, request: Request) -> FileResponse:
 @router.post("/files/upload")
 def upload(request: Request, dir: str = Form(...), files: list[UploadFile] = File(...)) -> dict:
     ws, settings = _ws(request), _settings(request)
+    if len(files) > settings.max_upload_files:
+        raise WorkspaceError(f"Too many files in one upload (limit {settings.max_upload_files}).", 413)
     saved, errors = [], []
     for f in files:
         try:

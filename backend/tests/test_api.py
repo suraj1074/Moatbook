@@ -1,5 +1,5 @@
 def test_health_and_models(client):
-    assert client.get("/api/health").json()["ok"] is True
+    assert client.get("/api/health").json() == {"ok": True}   # no local paths in the response
     data = client.get("/api/models").json()
     assert data["default"] == "sonnet"
     assert {m["key"] for m in data["models"]} == {"sonnet", "haiku", "opus"}
@@ -90,3 +90,21 @@ def test_create_stock_records_company_name(client, ws):
     thesis = (ws.root / "stocks/POLYCAB/thesis.md").read_text()
     assert "Company: Polycab India Ltd ignored" in thesis
     assert thesis.count("Version:") == 1
+
+
+def test_upload_rejects_too_many_files(client, settings):
+    settings.max_upload_files = 2
+    client.post("/api/stocks", json={"symbol": "TCS"})
+    files = [("files", (f"n{i}.md", b"x", "text/markdown")) for i in range(3)]
+    r = client.post("/api/files/upload", data={"dir": "stocks/TCS/research"}, files=files)
+    assert r.status_code == 413 and "limit 2" in r.json()["detail"]
+
+
+def test_main_refuses_to_bind_outside_ipv4_loopback(monkeypatch):
+    import pytest
+    from app.main import main
+
+    for host in ("::1", "0.0.0.0"):
+        monkeypatch.setenv("MOATBOOK_HOST", host)
+        with pytest.raises(SystemExit):
+            main()
