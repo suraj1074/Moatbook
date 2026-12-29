@@ -81,7 +81,8 @@ def test_summarized_thinking_is_requested_unless_switched_off(monkeypatch):
 # --- credential pre-check and profile selection ---
 import pytest
 from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
-from app.llm.bedrock import LLMError, check_credentials
+from app.llm.base import LLMError
+from app.llm.bedrock import check_credentials
 
 
 class FakeSession:

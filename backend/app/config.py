@@ -14,13 +14,16 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 
 class ModelSpec(BaseModel):
     label: str
+    # The provider's own model id (for Bedrock, the model or inference-profile id).
     id: str
+    # Which entry of app.llm.factory.PROVIDERS serves this model.
+    provider: str = "bedrock"
 
 
 DEFAULT_MODELS: dict[str, ModelSpec] = {
-    "sonnet": ModelSpec(label="Claude Sonnet 5.5", id="global.anthropic.claude-sonnet-5-5"),
-    "haiku": ModelSpec(label="Claude Haiku 5.5 (fast)", id="global.anthropic.claude-haiku-5-5"),
-    "opus": ModelSpec(label="Claude Opus 5.5 (deep analysis)", id="global.anthropic.claude-opus-5-5"),
+    "sonnet": ModelSpec(provider="bedrock", label="Claude Sonnet 5.5", id="global.anthropic.claude-sonnet-5-5"),
+    "haiku": ModelSpec(provider="bedrock", label="Claude Haiku 5.5 (fast)", id="global.anthropic.claude-haiku-5-5"),
+    "opus": ModelSpec(provider="bedrock", label="Claude Opus 5.5 (deep analysis)", id="global.anthropic.claude-opus-5-5"),
 }
 
 
@@ -44,6 +47,7 @@ class Settings(BaseSettings):
     aws_region: str | None = None
     # Named profile from ~/.aws/config or ~/.aws/credentials. None -> the default credential chain.
     aws_profile: str | None = None
+    # The models offered in the UI. Replace or extend with MOATBOOK_MODELS (one line of JSON in .env).
     models: dict[str, ModelSpec] = DEFAULT_MODELS
     default_model: str = "sonnet"
 

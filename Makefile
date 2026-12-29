@@ -5,7 +5,7 @@ help:
 	@echo "make start   build the UI and run the app at http://127.0.0.1:8000"
 	@echo "make dev     run backend and UI with hot reload (UI at http://127.0.0.1:5173)"
 	@echo "make test    run backend tests and the frontend type check"
-	@echo "make check   verify AWS Bedrock access with a tiny test call"
+	@echo "make check   verify model access with a tiny test call"
 
 setup:
 	cd backend && uv sync
@@ -33,4 +33,4 @@ test:
 	cd frontend && npm run typecheck && npm test
 
 check:
-	cd backend && uv run python -m app.cli check-bedrock
+	cd backend && uv run python -m app.cli check-model

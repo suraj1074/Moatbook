@@ -1,37 +1,21 @@
-"""Streaming Claude client on the Amazon Bedrock Converse API."""
+"""Amazon Bedrock provider: streams Claude through the Converse API. Implements the `LLM` contract in base.py."""
 from __future__ import annotations
 
 import json
 import re
 import time
 from collections.abc import Iterator
-from typing import Any, Protocol
+from typing import Any
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, ProfileNotFound
 
+from app.llm.base import LLMError
+
 
 PROGRESS_INTERVAL_S = 0.4   # how often to report a tool call that is still being written
 PATH_RE = re.compile(r'"path"\s*:\s*"([^"]{1,300})"')
-
-
-class LLMError(Exception):
-    """An error whose message is safe and useful to show to the user."""
-
-
-class LLM(Protocol):
-    def stream(
-        self,
-        model_id: str,
-        system: list[dict],
-        messages: list[dict],
-        tools: list[dict],
-        max_tokens: int,
-    ) -> Iterator[dict]:
-        """Yield {"type": "text_delta", "text": str} and {"type": "thinking_delta", "text": str} events,
-        then one final {"type": "message", "content": [...], "stop_reason": str, "usage": dict}."""
-        ...
 
 
 def _refresh_hint(profile: str | None) -> str:
