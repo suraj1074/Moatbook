@@ -16,6 +16,7 @@ def make(events, monkeypatch, interval=0.0):
     monkeypatch.setattr(bedrock, "PROGRESS_INTERVAL_S", interval)
     llm = BedrockLLM.__new__(BedrockLLM)
     llm.client = FakeClient(events)
+    llm.profile, llm.region, llm.show_thinking, llm.thinking_effort = None, "us-west-2", True, None
     return llm
 
 
@@ -81,6 +82,7 @@ def test_summarized_thinking_is_requested_unless_switched_off(monkeypatch):
 # --- credential pre-check and profile selection ---
 import pytest
 from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
+from app.config import Settings
 from app.llm.base import LLMError
 from app.llm.bedrock import check_credentials
 
@@ -128,7 +130,7 @@ def test_unknown_profile_is_reported(monkeypatch):
         raise ProfileNotFound(profile=profile_name)
     monkeypatch.setattr(bedrock.boto3, "Session", boom)
     with pytest.raises(LLMError, match="profile 'nope' was not found"):
-        BedrockLLM("us-west-2", "nope")
+        BedrockLLM(Settings(aws_region="us-west-2", aws_profile="nope", _env_file=None))
 
 
 def test_init_uses_profile_and_checks_before_client(monkeypatch):
@@ -141,5 +143,97 @@ def test_init_uses_profile_and_checks_before_client(monkeypatch):
             seen["profile"] = profile_name
     monkeypatch.setattr(bedrock.boto3, "Session", S)
     with pytest.raises(LLMError):
-        BedrockLLM(None, "work")
+        BedrockLLM(Settings(aws_profile="work", aws_check_ttl_s=0, _env_file=None))
     assert seen["profile"] == "work"
+
+
+
+# --- smaller pieces and settings-driven behaviour
+
+@pytest.fixture(autouse=True)
+def _forget_earlier_credential_checks():
+    bedrock._CHECKED_AT.clear()
+
+
+def test_a_tool_call_with_broken_json_is_reported_not_hidden(monkeypatch):
+    events = [
+        {"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolUse": {"toolUseId": "t1", "name": "read_file"}}}},
+        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": '{"path": "a.md'}}}},
+        {"messageStop": {"stopReason": "tool_use"}},
+    ]
+    final = list(make(events, monkeypatch).stream("m", [], [], [], 100))[-1]
+    assert final["content"][0]["toolUse"]["input"] == {}
+    assert "not valid JSON" in final["invalid_tool_calls"]["t1"]
+
+
+def test_a_good_tool_call_is_not_flagged(monkeypatch):
+    final = list(make(tool_events(['{"path": "a.md"}']), monkeypatch).stream("m", [], [], [], 100))[-1]
+    assert "invalid_tool_calls" not in final
+
+
+def test_an_error_mid_stream_names_the_profile(monkeypatch):
+    class Expired(FakeClient):
+        def converse_stream(self, **kwargs):
+            raise ClientError({"Error": {"Code": "ExpiredTokenException", "Message": "x"}}, "ConverseStream")
+    llm = make([], monkeypatch)
+    llm.client, llm.profile = Expired([]), "work"
+    with pytest.raises(LLMError, match="profile 'work'"):
+        list(llm.stream("m", [], [], [], 100))
+
+
+@pytest.mark.parametrize("code, text", [
+    ("ModelTimeoutException", "took too long"),
+    ("ServiceUnavailableException", "temporarily unavailable"),
+    ("ModelStreamErrorException", "interrupted"),
+    ("ResourceNotFoundException", "could not find that model"),
+])
+def test_more_aws_errors_get_plain_messages(code, text):
+    err = ClientError({"Error": {"Code": code, "Message": "detail"}}, "ConverseStream")
+    assert text in str(bedrock._friendly(err))
+
+
+def test_thinking_effort_is_sent_when_set(monkeypatch):
+    llm = make([{"messageStop": {"stopReason": "end_turn"}}], monkeypatch)
+    llm.thinking_effort = "high"
+    request = llm._request("m", [], [], [], 100)
+    assert request["additionalModelRequestFields"] == {"thinking": bedrock.THINKING, "output_config": {"effort": "high"}}
+
+
+class RecordingSession(FakeSession):
+    region_name = None
+    checks = 0
+    clients = []
+
+    def __init__(self, profile_name=None):
+        super().__init__()
+
+    def client(self, name, **kwargs):
+        RecordingSession.clients.append((name, kwargs))
+        if name == "sts":
+            RecordingSession.checks += 1
+        return super().client(name, **kwargs)
+
+
+def test_settings_drive_region_timeouts_and_retries(monkeypatch):
+    RecordingSession.clients, RecordingSession.checks = [], 0
+    monkeypatch.setattr(bedrock.boto3, "Session", RecordingSession)
+    BedrockLLM(Settings(aws_default_region="ap-south-1", aws_read_timeout_s=42, aws_max_attempts=5, _env_file=None))
+    name, kwargs = RecordingSession.clients[-1]
+    assert name == "bedrock-runtime" and kwargs["region_name"] == "ap-south-1"
+    assert kwargs["config"].read_timeout == 42 and kwargs["config"].retries["max_attempts"] == 5
+
+
+def test_credentials_are_not_rechecked_within_the_ttl_but_are_after_a_failure(monkeypatch):
+    RecordingSession.clients, RecordingSession.checks = [], 0
+    monkeypatch.setattr(bedrock.boto3, "Session", RecordingSession)
+    settings = Settings(aws_check_ttl_s=60, _env_file=None)
+    BedrockLLM(settings)
+    BedrockLLM(settings)
+    assert RecordingSession.checks == 1                      # the second client reused the first check
+    llm = make([], monkeypatch)
+    llm.client = type("Boom", (), {"converse_stream": lambda self, **kw: (_ for _ in ()).throw(ClientError({"Error": {"Code": "ExpiredTokenException"}}, "x"))})()
+    llm.region = "us-west-2"
+    bedrock._CHECKED_AT[(None, "us-west-2")] = 1e12
+    with pytest.raises(LLMError):
+        list(llm.stream("m", [], [], [], 100))
+    assert (None, "us-west-2") not in bedrock._CHECKED_AT   # so the next client checks again

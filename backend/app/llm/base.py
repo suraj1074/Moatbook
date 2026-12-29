@@ -22,7 +22,9 @@ Output (events yielded by `stream`, in this order)
     text_delta       the answer, in pieces
     thinking_delta   a summary of the model's reasoning, in pieces. A provider without reasoning never yields it.
     tool_progress    a long tool call is still being written (name, size so far, the "path" if already visible)
-    message          exactly once, last: the complete assistant message, why it stopped, and token usage
+    message          exactly once, last: the complete assistant message, why it stopped, and token usage, plus
+                     `invalid_tool_calls` when a tool call's arguments were not valid JSON, so the agent can tell
+                     the model instead of running the tool with empty arguments
 
 Rules for an implementation
     * Turn every provider failure into `LLMError` with a message the user can act on. Never leak SDK exceptions
@@ -35,7 +37,7 @@ Rules for an implementation
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Literal, Protocol, TypedDict
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 
 class LLMError(Exception):
@@ -72,6 +74,8 @@ class FinalMessage(TypedDict):
     content: list[dict]
     stop_reason: Literal["end_turn", "tool_use", "max_tokens"]
     usage: Usage
+    # Tool calls whose arguments the provider could not parse, by toolUseId, with the reason. Their `input` is {}.
+    invalid_tool_calls: NotRequired[dict[str, str]]
 
 
 LLMEvent = TextDelta | ThinkingDelta | ToolProgress | FinalMessage

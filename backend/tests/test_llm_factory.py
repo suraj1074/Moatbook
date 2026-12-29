@@ -21,8 +21,8 @@ def test_bedrock_gets_region_profile_and_thinking_from_settings(settings, monkey
     seen = {}
 
     class Recorder:
-        def __init__(self, region, profile, show_thinking):
-            seen.update(region=region, profile=profile, show_thinking=show_thinking)
+        def __init__(self, s):
+            seen.update(region=s.aws_region, profile=s.aws_profile, show_thinking=s.show_thinking)
 
     monkeypatch.setattr(factory, "BedrockLLM", Recorder)
     settings.aws_region, settings.aws_profile, settings.show_thinking = "eu-west-1", "work", False

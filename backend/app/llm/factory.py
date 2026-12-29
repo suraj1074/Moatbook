@@ -17,7 +17,7 @@ Builder = Callable[[Settings], LLM]
 
 
 def _bedrock(settings: Settings) -> LLM:
-    return BedrockLLM(settings.aws_region, settings.aws_profile, settings.show_thinking)
+    return BedrockLLM(settings)
 
 
 PROVIDERS: dict[str, Builder] = {
