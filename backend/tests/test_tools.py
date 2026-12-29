@@ -1,7 +1,23 @@
 import pytest
 
-from app.agent import tools
-from app.agent.tools import ToolError, list_files, read_file, read_pdf_pages, run_tool, search_in_file, tool_specs
+from app.agent.tools import catalog, pdf
+from app.agent.tools import Tool, ToolError, ToolSession
+from app.agent.tools.base import tool_spec
+from app.agent.tools.catalog import static_tools
+from app.agent.tools.files import list_files, read_file
+from app.agent.tools.pdf import read_pdf_pages
+
+
+def run_tool(ws, settings, name, args):
+    return ToolSession(ws, settings).run(name, args)
+
+
+def search_in_file(ws, settings, path, query, **kwargs):
+    return run_tool(ws, settings, "search_in_file", {"path": path, "query": query, **kwargs})
+
+
+def tool_specs(settings):
+    return [t.spec(settings) for t in static_tools()]
 
 
 def test_list_files_and_sandbox(ws, settings):
@@ -84,11 +100,11 @@ def test_listing_and_search_hits_are_capped_by_settings(ws, settings):
 def test_the_pdf_text_cache_holds_only_the_configured_number_of_documents(ws, settings, make_pdf):
     ws.create_stock("TCS")
     settings.pdf_cache_size = 1
-    tools._PDF_CACHE.clear()
+    pdf._PDF_CACHE.clear()
     for name in ("a", "b", "c"):
         make_pdf(ws.root / f"stocks/TCS/sources/{name}.pdf", [name])
         read_pdf_pages(ws, settings, f"stocks/TCS/sources/{name}.pdf")
-    assert len(tools._PDF_CACHE) == 1
+    assert len(pdf._PDF_CACHE) == 1
 
 
 def test_the_tool_descriptions_state_the_configured_limits(settings):
@@ -141,4 +157,44 @@ def test_the_pdf_cache_survives_many_threads(ws, settings, make_pdf):
         make_pdf(ws.root / n, [n])
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(lambda n: read_pdf_pages(ws, settings, n), names * 10))
-    assert all("page 1" in r for r in results) and len(tools._PDF_CACHE) <= 2
+    assert all("page 1" in r for r in results) and len(pdf._PDF_CACHE) <= 2
+
+
+# ------------------------------------------------------------------ the framework: one interface, one list
+def test_every_tool_has_a_unique_name_and_a_spec_that_carries_it(settings):
+    tools = static_tools()
+    names = [t.name for t in tools]
+    assert len(names) == len(set(names))
+    assert all(t.spec(settings)["toolSpec"]["name"] == t.name for t in tools)
+
+
+def test_the_session_offers_exactly_the_catalog(ws, settings):
+    offered = [spec["toolSpec"]["name"] for spec in ToolSession(ws, settings).specs()]
+    assert offered == [t.name for t in static_tools()]
+
+
+def test_adding_a_tool_is_one_catalog_entry(ws, settings, monkeypatch):
+    class Shout(Tool):
+        name = "shout"
+
+        def spec(self, settings):
+            return tool_spec("shout", "Say it loudly.", {"text": {"type": "string"}}, ["text"])
+
+        def run(self, ctx, args):
+            return self._shout(**args)
+
+        @staticmethod
+        def _shout(text):
+            if not text:
+                raise ToolError("nothing to shout")
+            return text.upper()
+
+    real = catalog.static_tools
+    monkeypatch.setattr(catalog, "static_tools", lambda: [*real(), Shout()])
+    session = ToolSession(ws, settings)
+    assert "shout" in [s["toolSpec"]["name"] for s in session.specs()]
+    assert session.run("shout", {"text": "hi"}) == "HI"
+    with pytest.raises(ToolError, match="nothing to shout"):
+        session.run("shout", {"text": ""})                    # a tool's own error reaches the model as it is
+    with pytest.raises(ToolError, match="Bad arguments for shout"):
+        session.run("shout", {"wrong": 1})                    # so does a call with the wrong arguments
