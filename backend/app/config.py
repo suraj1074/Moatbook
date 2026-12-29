@@ -72,6 +72,20 @@ class Settings(BaseSettings):
     # Saved chats: size cap of one chat file, and how long a chat title may be.
     max_chat_mb: int = 8
     max_chat_title_chars: int = 80
+    # What the model's file tools return and write. These keep one tool result, and one document, within what
+    # the model can usefully read in a single step.
+    tool_max_chars: int = 40_000          # longest result of one tool call; more is cut with a note
+    tool_max_pdf_pages: int = 10          # most PDF pages one read_file call returns
+    tool_max_list_entries: int = 300      # most files or folders one list_files call returns
+    tool_max_search_hits: int = 30        # most matches one search_in_file call returns
+    tool_default_pdf_pages: int = 5       # pages read when the model gives no end page
+    tool_default_search_hits: int = 15    # matches returned when the model gives no limit
+    tool_max_file_mb: int = 5             # largest text file the model may read or search
+    # How search_in_file finds matches. "keyword" is the only backend today; see agent/tools/search/backends.py.
+    search_backend: str = "keyword"
+    pdf_cache_size: int = 6               # PDFs whose text is kept in memory, so repeat reads are instant
+    edit_max_file_chars: int = 200_000    # longest document the model may write
+    edit_max_diff_lines: int = 300        # longest diff shown to the user after a write
 
     # Screener.in / NSE data tools (run as a local MCP server) and the document downloader.
     screener_enabled: bool = True
