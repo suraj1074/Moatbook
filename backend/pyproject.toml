@@ -1,0 +1,28 @@
+[project]
+name = "moatbook-backend"
+version = "0.1.0"
+description = "Moatbook backend: AI research assistant for Indian stocks, with page-cited answers over annual reports and concalls"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "boto3>=1.35",
+    "python-multipart>=0.0.9",
+    "pymupdf>=1.24",
+    "pydantic-settings>=2.4",
+    "screener-mcp>=0.6.0",
+    "httpx>=0.29.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

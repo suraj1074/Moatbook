@@ -1,0 +1,15 @@
+# your research stays private and out of git
+workspace/
+workspace.backup-*/
+.env
+
+# build / dependency output
+backend/.venv/
+__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# scratch scripts from the early Screener and Bedrock checks
+spike/
+.DS_Store
