@@ -47,6 +47,17 @@ def load_template(name: str) -> str:
     return (TEMPLATE_DIR / name).read_text(encoding="utf-8")
 
 
+def write_atomic(path: Path, text: str) -> None:
+    """Write a file so a crash or a second writer can never leave it half-written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.part")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 class WorkspaceError(Exception):
     def __init__(self, message: str, status: int = 400) -> None:
         super().__init__(message)
