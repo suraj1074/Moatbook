@@ -14,13 +14,16 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 
 class ModelSpec(BaseModel):
     label: str
+    # The provider's own model id (for Bedrock, the model or inference-profile id).
     id: str
+    # Which entry of app.llm.factory.PROVIDERS serves this model.
+    provider: str = "bedrock"
 
 
 DEFAULT_MODELS: dict[str, ModelSpec] = {
-    "sonnet": ModelSpec(label="Claude Sonnet 5.5", id="global.anthropic.claude-sonnet-5-5"),
-    "haiku": ModelSpec(label="Claude Haiku 5.5 (fast)", id="global.anthropic.claude-haiku-5-5"),
-    "opus": ModelSpec(label="Claude Opus 5.5 (deep analysis)", id="global.anthropic.claude-opus-5-5"),
+    "sonnet": ModelSpec(provider="bedrock", label="Claude Sonnet 5.5", id="global.anthropic.claude-sonnet-5-5"),
+    "haiku": ModelSpec(provider="bedrock", label="Claude Haiku 5.5 (fast)", id="global.anthropic.claude-haiku-5-5"),
+    "opus": ModelSpec(provider="bedrock", label="Claude Opus 5.5 (deep analysis)", id="global.anthropic.claude-opus-5-5"),
 }
 
 
@@ -44,6 +47,16 @@ class Settings(BaseSettings):
     aws_region: str | None = None
     # Named profile from ~/.aws/config or ~/.aws/credentials. None -> the default credential chain.
     aws_profile: str | None = None
+    # Used when neither aws_region nor the AWS configuration names a region.
+    aws_default_region: str = "us-west-2"
+    # Seconds to wait for Bedrock to send the next part of a reply, and how many times a call is tried.
+    aws_read_timeout_s: int = 300
+    aws_max_attempts: int = 3
+    # The check that credentials work (before a request) waits at most this long, and is not repeated
+    # for this many seconds after it passed.
+    aws_check_timeout_s: int = 10
+    aws_check_ttl_s: int = 60
+    # The models offered in the UI. Replace or extend with MOATBOOK_MODELS (one line of JSON in .env).
     models: dict[str, ModelSpec] = DEFAULT_MODELS
     default_model: str = "sonnet"
 
@@ -51,6 +64,8 @@ class Settings(BaseSettings):
     max_output_tokens: int = 16000
     # Ask Claude for a summary of its reasoning and stream it to the chat while it works.
     show_thinking: bool = True
+    # How much the model thinks: low, medium, high, ... None leaves it to the model's own default.
+    thinking_effort: str | None = None
     max_upload_mb: int = 300
     # Files accepted in one upload request. High on purpose: it only stops a runaway request.
     max_upload_files: int = 1000
