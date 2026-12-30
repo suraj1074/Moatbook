@@ -13,6 +13,7 @@ dependencies = [
     "screener-mcp>=0.6.0",
     "httpx>=0.29.0",
     "beautifulsoup4>=4.12",
+    "pyyaml>=6.0",
 ]
 
 [dependency-groups]

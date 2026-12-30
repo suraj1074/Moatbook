@@ -1,13 +1,12 @@
 import pytest
 
-from app.agent import prompts
+from app.agent import prompts, skills
 from app.agent.tools import ToolError, ToolSession
 
 
 def test_topics_come_from_files_and_include_the_playbooks():
     names = set(prompts.topics())
     assert {"core-docs", "reassess", "first-look"} <= names
-    assert not any(n.startswith("_") for n in names)          # internal playbooks are not offered
 
 
 def test_every_topic_has_a_description_and_text():
@@ -38,11 +37,11 @@ def test_core_docs_instructions_define_real_period_columns_and_guidance_limits()
 
 
 def test_prompt_files_are_read_fresh_so_edits_apply_without_a_restart(tmp_path, monkeypatch):
-    (tmp_path / "topics").mkdir()
+    (tmp_path / "skills" / "mine").mkdir(parents=True)
     (tmp_path / "system.md").write_text("Base. {topics}")
-    (tmp_path / "topics" / "mine.md").write_text("<!-- description: my own rule -->\nbody " * 40)
+    (tmp_path / "skills" / "mine" / "SKILL.md").write_text("---\nname: mine\ndescription: my own rule\n---\nbody " * 40)
     monkeypatch.setattr(prompts, "PROMPT_DIR", tmp_path)
-    monkeypatch.setattr(prompts, "TOPIC_DIR", tmp_path / "topics")
+    monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path / "skills")
     assert "- mine: my own rule" in prompts.build_system_prompt()
 
 

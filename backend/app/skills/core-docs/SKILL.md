@@ -1,4 +1,8 @@
-<!-- description: Formats and rules for thesis.md and tracking.md. Load before drafting or changing either. -->
+---
+name: core-docs
+description: "Formats and rules for thesis.md and tracking.md. Load before drafting or changing either."
+user-invocable: false
+---
 These are guidance for you, not rules a program checks. The user approves your assessment in chat before you write, then sees the diff of what you wrote, so write both documents carefully and complete.
 
 # Who writes what

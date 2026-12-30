@@ -1,4 +1,7 @@
-<!-- description: First-time analysis of the active stock: pull the data and documents, form hypotheses, judge whether a deep dive is worthwhile, and set up the research -->
+---
+name: first-look
+description: "First-time analysis of the active stock: pull the data and documents, form hypotheses, judge whether a deep dive is worthwhile, and set up the research"
+---
 Run the FIRST LOOK on the active stock. If no stock is active, tell the user to select or add one and stop.
 
 The goal is not a final verdict. It is to (1) get the data and key documents into the workspace, (2) work out what the numbers say, \

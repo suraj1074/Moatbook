@@ -18,13 +18,18 @@ def test_other_text_is_left_alone():
         assert expand_command(text) == text
 
 
-def test_playbook_names_only_tools_that_exist():
+def test_user_only_skills_are_not_commands_and_model_only_skills_are_not_offered():
+    assert "core-docs" not in {c["name"] for c in list_commands()}      # user-invocable: false
+    assert expand_command("/core-docs") == "/core-docs"
+
+
+def test_skills_name_only_tools_that_exist():
+    import re
+    from app.agent.skills import load_skills
     from app.agent.tools.catalog import static_tools
     from app.agent.tools.screener import SCREENER_TOOLS
-
-    body = expand_command("/first-look")
-    import re
-    mentioned = set(re.findall(r"\b(?:get|analyze|search|compare|download|read|edit)_[a-z_]+\b", body))
     known = SCREENER_TOOLS | {t.name for t in static_tools()}
-    unknown = {m for m in mentioned if m not in known}
-    assert not unknown, unknown
+    for name, skill in load_skills().items():
+        mentioned = set(re.findall(r"\b(?:get|analyze|search|compare|download|read|edit)_[a-z_]+\b", skill.body))
+        unknown = {m for m in mentioned if m not in known}
+        assert not unknown, (name, unknown)

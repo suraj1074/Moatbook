@@ -1,4 +1,7 @@
-<!-- description: Rethink the thesis and tracking for the active stock in light of new evidence, and propose complete updated documents for the user to accept. -->
+---
+name: reassess
+description: "Rethink the thesis and tracking for the active stock in light of new evidence, and propose complete updated documents for the user to accept."
+---
 Reassess the active stock. If no stock is active, tell the user to select one and stop.
 
 Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. First load the instructions "core-docs": they have the formats and the rules for consolidating rows.

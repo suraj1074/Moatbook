@@ -1,28 +1,21 @@
-"""The system prompt is a set of plain markdown files, so it can be edited without touching code.
+"""The system prompt is plain markdown, so it can be edited without touching code.
 
 app/prompts/system.md          always loaded: role, how to work, tools, the rule for the core documents
-app/prompts/topics/*.md        loaded by the model on demand with load_instructions (formats, procedures)
-app/playbooks/*.md             slash commands (/first-look, /reassess); also loadable by name
-Files whose names start with an underscore are internal and not listed.
+app/skills/<name>/SKILL.md     detailed instructions, listed in the prompt by name and description; the model loads one
+                               on demand with load_instructions (see agent/skills.py for the format)
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from app.agent.commands import PLAYBOOK_DIR, _load
+from app.agent.skills import load_skills
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts"
-TOPIC_DIR = PROMPT_DIR / "topics"
 
 
 def topics() -> dict[str, tuple[str, str]]:
-    """name -> (description, text), from topics/ and the playbooks."""
-    out: dict[str, tuple[str, str]] = {}
-    for directory in (TOPIC_DIR, PLAYBOOK_DIR):
-        for name, entry in _load(directory).items():
-            if not name.startswith("_"):
-                out.setdefault(name, entry)
-    return out
+    """name -> (description, text) of the skills the model may load."""
+    return {name: (s.description, s.body) for name, s in load_skills().items() if s.model_invocable}
 
 
 def topic_text(name: str) -> str:

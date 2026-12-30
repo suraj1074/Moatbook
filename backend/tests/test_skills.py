@@ -1,0 +1,73 @@
+import pytest
+
+from app.agent import skills
+from app.agent.commands import expand_command, list_commands
+from app.agent.prompts import topics
+from app.agent.skills import SkillError, load_skills, parse_skill
+
+
+def write(root, name, front, body="Do the thing."):
+    folder = root / name
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(f"---\n{front}\n---\n{body}\n")
+
+
+def test_parse_reads_front_matter_and_body():
+    s = parse_skill("demo", '---\nname: demo\ndescription: "Does it: carefully"\n---\n\nBody text.\n')
+    assert (s.name, s.description, s.body) == ("demo", "Does it: carefully", "Body text.")
+    assert s.user_invocable and s.model_invocable
+
+
+def test_flags_are_read():
+    s = parse_skill("demo", "---\nname: demo\ndescription: d\nuser-invocable: false\ndisable-model-invocation: true\n---\nB")
+    assert not s.user_invocable and not s.model_invocable
+
+
+def test_unknown_front_matter_keys_and_multiline_descriptions_are_accepted():
+    s = parse_skill("demo", "---\nname: demo\ndescription: >\n  one\n  two\nlicense: MIT\nmetadata:\n  a: b\n---\nB")
+    assert s.description == "one two"
+
+
+@pytest.mark.parametrize("raw, message", [
+    ("no front matter", "missing front matter"),
+    ("---\nname: other\ndescription: d\n---\nB", "must equal the folder name"),
+    ("---\nname: demo\n---\nB", "description is required"),
+    ("---\nname: demo\ndescription: d\nuser-invocable: maybe\n---\nB", "must be true or false"),
+    ("---\nname: demo\ndescription: [unclosed\n---\nB", "not valid YAML"),
+    ("---\nname: demo\ndescription: " + "x" * 1025 + "\n---\nB", "longer than"),
+])
+def test_invalid_skills_are_rejected(raw, message):
+    with pytest.raises(SkillError, match=message):
+        parse_skill("demo", raw)
+
+
+def test_folder_name_must_be_a_valid_name():
+    with pytest.raises(SkillError, match="lowercase"):
+        parse_skill("Demo_1", "---\nname: Demo_1\ndescription: d\n---\nB")
+
+
+def test_a_broken_skill_is_skipped_and_the_others_still_load(tmp_path, caplog):
+    write(tmp_path, "good", "name: good\ndescription: fine")
+    write(tmp_path, "bad", "name: wrong\ndescription: fine")
+    (tmp_path / "no-file").mkdir()
+    assert set(load_skills(tmp_path)) == {"good"}
+    assert "skipping skill bad" in caplog.text
+
+
+def test_extra_files_next_to_skill_md_are_left_alone(tmp_path):
+    write(tmp_path, "demo", "name: demo\ndescription: d")
+    (tmp_path / "demo" / "reference.md").write_text("more detail")
+    assert set(load_skills(tmp_path)) == {"demo"}
+
+
+def test_a_new_skill_folder_becomes_a_command_and_a_topic(tmp_path, monkeypatch):
+    write(tmp_path, "my-check", "name: my-check\ndescription: my own check", "Check it.")
+    monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
+    assert list_commands() == [{"name": "my-check", "description": "my own check"}]
+    assert expand_command("/my-check now") == "Check it.\n\nExtra instructions from the user: now"
+    assert topics() == {"my-check": ("my own check", "Check it.")}
+
+
+def test_the_shipped_skills_are_all_valid():
+    folders = {p.parent.name for p in skills.SKILLS_DIR.glob("*/SKILL.md")}
+    assert folders and folders == set(load_skills())

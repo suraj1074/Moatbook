@@ -1,40 +1,30 @@
-"""Slash commands: a user message that starts with /name is replaced by the playbook of that name
-(a markdown file in app/playbooks/). The chat still shows what the user typed."""
+"""Slash commands: a user message that starts with /name is replaced by the instructions of the skill of that name
+(app/skills/<name>/SKILL.md, only skills that are user-invocable). The chat still shows what the user typed."""
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-PLAYBOOK_DIR = Path(__file__).resolve().parent.parent / "playbooks"
+from app.agent.skills import load_skills
+
 COMMAND_RE = re.compile(r"^/([a-z][a-z0-9-]{0,40})(?:[ \t]+(.*))?$", re.DOTALL)
-DESCRIPTION_RE = re.compile(r"^<!--\s*description:\s*(.*?)\s*-->\s*", re.DOTALL)
 
 
-def _load(directory: Path = PLAYBOOK_DIR) -> dict[str, tuple[str, str]]:
-    commands: dict[str, tuple[str, str]] = {}
-    if not directory.is_dir():
-        return commands
-    for path in sorted(directory.glob("*.md")):
-        raw = path.read_text(encoding="utf-8")
-        m = DESCRIPTION_RE.match(raw)
-        description = m.group(1) if m else path.stem
-        body = raw[m.end():] if m else raw
-        commands[path.stem] = (description, body.strip())
-    return commands
+def _commands(directory: Path | None) -> dict:
+    return {name: s for name, s in load_skills(directory).items() if s.user_invocable}
 
 
-def list_commands(directory: Path = PLAYBOOK_DIR) -> list[dict]:
-    return [{"name": name, "description": desc} for name, (desc, _body) in _load(directory).items() if not name.startswith("_")]
+def list_commands(directory: Path | None = None) -> list[dict]:
+    return [{"name": name, "description": s.description} for name, s in _commands(directory).items()]
 
 
-def expand_command(text: str, directory: Path = PLAYBOOK_DIR) -> str:
-    """'/first-look focus on margins' -> playbook text plus the user's extra words. Other text is returned unchanged."""
+def expand_command(text: str, directory: Path | None = None) -> str:
+    """'/first-look focus on margins' -> the skill's text plus the user's extra words. Other text is returned unchanged."""
     m = COMMAND_RE.match(text.strip())
     if not m:
         return text
-    entry = _load(directory).get(m.group(1))
-    if entry is None:
+    skill = _commands(directory).get(m.group(1))
+    if skill is None:
         return text
-    body = entry[1]
     extra = (m.group(2) or "").strip()
-    return f"{body}\n\nExtra instructions from the user: {extra}" if extra else body
+    return f"{skill.body}\n\nExtra instructions from the user: {extra}" if extra else skill.body
