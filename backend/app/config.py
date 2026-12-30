@@ -91,6 +91,30 @@ class Settings(BaseSettings):
     screener_enabled: bool = True
     max_downloads_per_turn: int = 5
     max_download_mb: int = 150
+    # How documents are downloaded. Only these hosts (and their subdomains) are ever contacted.
+    download_allowed_hosts: list[str] = [
+        "bseindia.com", "nseindia.com", "nseindia.in", "screener.in",
+        # credit rating agencies: their rationales may be PDFs or web pages
+        "crisilratings.com", "crisil.com", "icra.in", "careratings.com", "careedge.in",
+        "indiaratings.co.in", "acuite.in", "brickworkratings.com", "infomerics.com",
+    ]
+    download_max_redirects: int = 4
+    download_total_timeout_s: int = 150     # the whole download, from first byte requested to last byte saved
+    download_connect_timeout_s: int = 10
+    download_read_timeout_s: int = 60       # how long to wait for the next piece of the file
+    download_user_agent: str = (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+    )
+    # The data service (screener-mcp) and what is built from it.
+    data_call_timeout_s: int = 90           # one call to the data service
+    company_search_timeout_s: int = 20      # the company search in the add-company dialog
+    refresh_timeout_s: int = 60             # each call made while refreshing screener.md
+    mcp_startup_wait_s: int = 20            # how long a chat waits for the data service to be ready
+    mcp_restart_cooldown_s: int = 30        # least time between restarts of a data service that died
+    mcp_description_chars: int = 1200       # longest tool description passed on to the model
+    screener_annual_years: int = 10         # years of annual statements written to screener.md
+    company_search_cache_size: int = 200    # recent company searches kept, so typing does not repeat calls
+    company_search_max_results: int = 8
 
     @property
     def allowed_hosts(self) -> list[str]:

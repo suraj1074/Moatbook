@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
@@ -8,6 +10,7 @@ from app.config import Settings
 from app.schemas import ChatUpdate, CreateStock, NewChat
 from app.workspace import TEXT_EXTS, Workspace, WorkspaceError
 
+log = logging.getLogger("moatbook.api")
 router = APIRouter(prefix="/api")
 
 
@@ -21,7 +24,11 @@ def _settings(request: Request) -> Settings:
 
 @router.get("/health")
 def health(request: Request) -> dict:
-    return {"ok": True}
+    mcp = request.app.state.mcp
+    return {
+        "ok": True,
+                "data_tools": mcp.status if mcp else "disabled",
+    }
 
 
 @router.get("/models")
@@ -70,6 +77,12 @@ def delete_chat(company: str, chat_id: str, request: Request) -> dict:
 @router.get("/tree")
 def tree(request: Request) -> dict:
     return _ws(request).tree()
+
+
+@router.get("/companies/search")
+def search_companies(q: str, request: Request) -> dict:
+    """Look a company up by name or symbol (Screener), for the add-company dialog."""
+    return request.app.state.company_search.search(q, request.app.state.mcp, _ws(request))
 
 
 @router.post("/stocks", status_code=201)

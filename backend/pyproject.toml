@@ -12,6 +12,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "screener-mcp>=0.6.0",
     "httpx>=0.29.0",
+    "beautifulsoup4>=4.12",
 ]
 
 [dependency-groups]

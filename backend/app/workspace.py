@@ -28,9 +28,10 @@ STOCK_SUBFOLDERS = ("financials", "sources", "research")
 #   annual-reports/    yearly annual reports
 #   concalls/          earnings-call transcripts
 #   presentations/     investor presentations and decks
-#   announcements/     exchange filings and press releases (results, rating changes, acquisitions)
+#   announcements/     exchange filings and press releases (results, acquisitions)
+#   credit-ratings/    rating agency reports and rationales, as PDFs or saved web pages
 #   other/             everything else, including files the user dropped without choosing a folder
-SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "other")
+SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "credit-ratings", "other")
 DEFAULT_SOURCE_FOLDER = "other"
 FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2}
 PINNED_FILES = {"thesis.md": 0, "tracking.md": 1}

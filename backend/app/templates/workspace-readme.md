@@ -11,7 +11,7 @@ stocks/
       screener.md        raw Screener data, written by the app (edits are overwritten on refresh)
       custom-ratios.md   company-specific ratios
     sources/             original documents, filed by type
-      annual-reports/  concalls/  presentations/  announcements/  other/
+      annual-reports/  concalls/  presentations/  announcements/  credit-ratings/  other/
     research/            the AI's rough-work folder: first look, hypotheses, deep-dive agenda and notes.
                          Anything the AI writes that is not thesis, tracking or custom ratios goes here.
 ```
