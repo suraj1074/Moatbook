@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     tool_max_file_mb: int = 5             # largest text file the model may read or search
     # How search_in_file finds matches. "keyword" is the only backend today; see agent/tools/search/backends.py.
     search_backend: str = "keyword"
+    # The ratio calculator.
+    ratio_default_periods: int = 3        # latest periods computed when the model does not say
+    ratio_max_periods: int = 10
+    ratio_max_items: int = 20             # most ratios in one call
+    ratio_max_formula_chars: int = 300
     pdf_cache_size: int = 6               # PDFs whose text is kept in memory, so repeat reads are instant
     edit_max_file_chars: int = 200_000    # longest document the model may write
     edit_max_diff_lines: int = 300        # longest diff shown to the user after a write
