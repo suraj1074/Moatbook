@@ -1,0 +1,28 @@
+<!-- description: Rethink the thesis and tracking for the active stock in light of new evidence, and propose complete updated documents for the user to accept. -->
+Reassess the active stock. If no stock is active, tell the user to select one and stop.
+
+Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. First load the instructions "core-docs": they have the formats and the rules for consolidating rows.
+
+## Step 1. Know what is there
+thesis.md and tracking.md are in the context. Read them as written: the thesis claims, the "what would change my mind" triggers, every key item, every risk, every development. If thesis.md is still the unwritten template, this is an initial draft: use research/first-look-*.md, research/hypotheses.md and financials/ as the evidence base.
+
+## Step 2. Gather what is new
+Use whatever the user pointed to. If they did not, check what is new since the dates in tracking.md: refresh_financials, then the latest announcements, news and, if a new quarter has reported, the new call transcript and presentation (download them into sources/ and read the relevant pages). Do not edit anything yet.
+
+## Step 3. Think it through (silently)
+Do this thinking without writing it into the reply: the reply is only the assessment in Step 4. Do not paste tables, documents or notes while thinking.
+1. What changed? For every key item: the new value, and whether it moved across or toward its watch level. For every risk: better, worse or unchanged, and why. Which developments are new?
+2. What might be off? Take each claim under "Why it could work" and ask what would make it false and whether the new evidence weakens it. Is any risk missing or under-rated? Are we reading the data the way the market is? Is any "what would change my mind" trigger hit or close?
+3. Verdict on the thesis: holds, adjusted (evidence and wording change, the thesis stands), or may have changed (a core driver is broken or a trigger is hit). If it may have changed, say plainly why, and propose a new version only if the thesis must be rewritten.
+
+## Step 4. Present your assessment in the chat, then stop
+Do not write the files in this turn. Keep the whole reply under about 700 words: the user has to read it, and one reply can only be so long. Use markdown with these headings:
+- **What happened**: the new facts that matter, with sources. A few bullets.
+- **What it means for the thesis**: which claims this supports or weakens.
+- **What might be off**: the challenge to the thesis and the key risks; missing or under-rated risks; triggers hit or close.
+- **Verdict**: holds, adjusted, or may have changed (and, if so, that a new version is proposed).
+- **Proposed changes**: only what changes, never the unchanged parts and never whole tables or documents. For the thesis: the new wording of each section that changes (just that section). For tracking: one line per key item, risk or development that is changed, merged or added, as "Item: old to new", saying which existing row a new one was merged into or why it is not a duplicate. One line to say the period headers roll forward, if they do. Everything not listed stays as it is.
+Then ask: "Shall I apply this to thesis.md and tracking.md?" and end your reply.
+
+## Step 5. After the user says yes
+Write both complete documents with write_file, following the formats in "core-docs" and matching what you showed. If the user asks for changes, revise and ask again. Then reply in one or two lines.

@@ -6,6 +6,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from app import chats as chats_mod
+from app.agent.commands import list_commands
 from app.config import Settings
 from app.schemas import ChatUpdate, CreateStock, NewChat
 from app.workspace import TEXT_EXTS, Workspace, WorkspaceError
@@ -72,6 +73,11 @@ def update_chat(company: str, chat_id: str, body: ChatUpdate, request: Request) 
 def delete_chat(company: str, chat_id: str, request: Request) -> dict:
     _chat_call(chats_mod.delete, _ws(request), company, chat_id)
     return {"deleted": chat_id}
+
+
+@router.get("/commands")
+def commands() -> dict:
+    return {"commands": list_commands()}
 
 
 @router.get("/tree")

@@ -141,7 +141,7 @@ class EditFile(Tool):
     def spec(self, settings: Settings) -> dict:
         return tool_spec(
             self.name,
-            "Make exact-text edits to a markdown file you may write: financials/custom-ratios.md or any file under research/ (research/ is your rough-work folder, so notes, analysis and drafts go there). "
+            "Make exact-text edits to a markdown file under research/ (research/ is your rough-work folder, so notes, analysis and drafts go there). "
             "It is written immediately and the user sees the diff. Each edit replaces old_text, which must match exactly once and be "
             "copied verbatim from the file, with new_text. An empty old_text appends to the end, or creates the file if it does not "
             "exist. Put all changes to one file in a single call. Never use it on thesis.md or tracking.md: those are always written whole with write_file. "
@@ -172,7 +172,7 @@ class WriteFile(Tool):
     def spec(self, settings: Settings) -> dict:
         return tool_spec(
             self.name,
-            "Write the COMPLETE content of a markdown file you may write (thesis.md, tracking.md, financials/custom-ratios.md, or a file under research/), creating it or replacing it. Use this for thesis.md and tracking.md, "
+            "Write the COMPLETE content of a markdown file you may write (thesis.md, tracking.md, or a file under research/), creating it or replacing it. Use this for thesis.md and tracking.md, "
             "which are always rewritten as whole documents, never in fragments. For those two files only after the user has seen your assessment and "
             "approved (see the system prompt). The user sees the diff of what you wrote afterwards.",
             {
