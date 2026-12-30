@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.agent.skills import load_skills
+from app.agent.skills import load_skills, read_bundled_file
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -23,6 +23,18 @@ def topic_text(name: str) -> str:
     if entry is None:
         raise KeyError(name)
     return entry[1]
+
+
+def topic_files(name: str) -> tuple[str, ...]:
+    skill = load_skills().get(name)
+    return skill.files if skill and skill.model_invocable else ()
+
+
+def topic_file_text(name: str, file: str) -> str:
+    skill = load_skills().get(name)
+    if skill is None or not skill.model_invocable:
+        raise KeyError(name)
+    return read_bundled_file(skill, file)
 
 
 def build_system_prompt() -> str:

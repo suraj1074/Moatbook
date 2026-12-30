@@ -54,10 +54,26 @@ def test_a_broken_skill_is_skipped_and_the_others_still_load(tmp_path, caplog):
     assert "skipping skill bad" in caplog.text
 
 
-def test_extra_files_next_to_skill_md_are_left_alone(tmp_path):
+def test_bundled_files_are_listed_and_readable_but_nothing_else(tmp_path, monkeypatch):
     write(tmp_path, "demo", "name: demo\ndescription: d")
-    (tmp_path / "demo" / "reference.md").write_text("more detail")
-    assert set(load_skills(tmp_path)) == {"demo"}
+    (tmp_path / "demo" / "formats.md").write_text("the format")
+    (tmp_path / "demo" / "sub").mkdir()
+    (tmp_path / "secret.txt").write_text("outside")
+    monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
+    skill = load_skills()["demo"]
+    assert skill.files == ("formats.md",)
+    assert skills.read_bundled_file(skill, "formats.md") == "the format"
+    for bad in ("../secret.txt", "SKILL.md", "sub", "missing.md"):
+        with pytest.raises(KeyError):
+            skills.read_bundled_file(skill, bad)
+
+
+def test_user_only_and_model_only_skills(tmp_path, monkeypatch):
+    write(tmp_path, "mine", "name: mine\ndescription: d\nuser-invocable: false", "Body.")
+    write(tmp_path, "theirs", "name: theirs\ndescription: d\ndisable-model-invocation: true", "Body.")
+    monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
+    assert [c["name"] for c in list_commands()] == ["theirs"] and expand_command("/mine") == "/mine"
+    assert set(topics()) == {"mine"}
 
 
 def test_a_new_skill_folder_becomes_a_command_and_a_topic(tmp_path, monkeypatch):

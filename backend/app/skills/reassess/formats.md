@@ -1,12 +1,5 @@
----
-name: core-docs
-description: "Formats and rules for thesis.md and tracking.md. Load before drafting or changing either."
-user-invocable: false
----
-These are guidance for you, not rules a program checks. The user approves your assessment in chat before you write, then sees the diff of what you wrote, so write both documents carefully and complete.
-
-# Who writes what
-You write the whole of BOTH documents with write_file every time (never edit_file, never a fragment, even if one document barely changes), including the version line, the dates and the change log. Today's date is in the context. Never write a fragment: each document must be complete, because the always-loaded copy is replaced as a whole.
+# Formats of thesis.md and tracking.md
+These are guidance for you, not rules a program checks. Write both documents carefully and complete: the user sees the diff of what you wrote.
 
 # thesis.md
 Short and crisp. Aim for at most 1,000 words in total. Because it is loaded into every conversation, every sentence should earn its place.

@@ -18,9 +18,9 @@ def test_other_text_is_left_alone():
         assert expand_command(text) == text
 
 
-def test_user_only_skills_are_not_commands_and_model_only_skills_are_not_offered():
-    assert "core-docs" not in {c["name"] for c in list_commands()}      # user-invocable: false
-    assert expand_command("/core-docs") == "/core-docs"
+def test_reassess_is_a_command_and_points_to_its_formats_file():
+    assert "reassess" in {c["name"] for c in list_commands()}
+    assert 'file "formats.md"' in expand_command("/reassess")
 
 
 def test_skills_name_only_tools_that_exist():
@@ -29,7 +29,9 @@ def test_skills_name_only_tools_that_exist():
     from app.agent.tools.catalog import static_tools
     from app.agent.tools.screener import SCREENER_TOOLS
     known = SCREENER_TOOLS | {t.name for t in static_tools()}
+    from app.agent.skills import read_bundled_file
     for name, skill in load_skills().items():
-        mentioned = set(re.findall(r"\b(?:get|analyze|search|compare|download|read|edit)_[a-z_]+\b", skill.body))
+        text = skill.body + "".join(read_bundled_file(skill, f) for f in skill.files)
+        mentioned = set(re.findall(r"\b(?:get|analyze|search|compare|download|read|edit)_[a-z_]+\b", text))
         unknown = {m for m in mentioned if m not in known}
         assert not unknown, (name, unknown)

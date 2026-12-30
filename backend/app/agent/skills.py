@@ -8,8 +8,11 @@ Front matter:
     user-invocable             default true: the user can run it as a slash command (/name)
     disable-model-invocation   default false: the model can load it by name with load_instructions
 
-Both flag names follow Claude Code, so a skill folder works there too. Other front matter keys and any extra files in the
-folder are allowed and ignored for now. Skills are read from disk on every call, so an edit applies without a restart.
+Both flag names follow Claude Code, so a skill folder works there too. Other front matter keys are allowed and ignored.
+
+Bundled files: any other file directly inside the skill folder (formats, templates) is listed after the instructions when
+the model loads the skill, and the model loads one by name. SKILL.md says when to load it. Skills are read from disk on
+every call, so an edit applies without a restart.
 """
 from __future__ import annotations
 
@@ -40,9 +43,10 @@ class Skill:
     body: str
     user_invocable: bool = True
     model_invocable: bool = True
+    files: tuple[str, ...] = ()
 
 
-def parse_skill(folder_name: str, raw: str) -> Skill:
+def parse_skill(folder_name: str, raw: str, files: tuple[str, ...] = ()) -> Skill:
     m = FRONT_MATTER_RE.match(raw)
     if not m:
         raise SkillError("missing front matter (--- ... --- at the top)")
@@ -73,7 +77,19 @@ def parse_skill(folder_name: str, raw: str) -> Skill:
         body=raw[m.end():].strip(),
         user_invocable=flags["user-invocable"],
         model_invocable=not flags["disable-model-invocation"],
+        files=files,
     )
+
+
+def _bundled_files(folder: Path) -> tuple[str, ...]:
+    return tuple(sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != SKILL_FILE and not p.name.startswith(".")))
+
+
+def read_bundled_file(skill: Skill, file: str, directory: Path | None = None) -> str:
+    """The text of a file bundled with the skill. Only names listed in skill.files are readable, so no path can escape the folder."""
+    if file not in skill.files:
+        raise KeyError(file)
+    return ((directory or SKILLS_DIR) / skill.name / file).read_text(encoding="utf-8")
 
 
 def load_skills(directory: Path | None = None) -> dict[str, Skill]:
@@ -84,7 +100,7 @@ def load_skills(directory: Path | None = None) -> dict[str, Skill]:
         return skills
     for path in sorted(directory.glob(f"*/{SKILL_FILE}")):
         try:
-            skills[path.parent.name] = parse_skill(path.parent.name, path.read_text(encoding="utf-8"))
+            skills[path.parent.name] = parse_skill(path.parent.name, path.read_text(encoding="utf-8"), _bundled_files(path.parent))
         except SkillError as exc:
             log.warning("skipping skill %s: %s", path.parent.name, exc)
     return skills

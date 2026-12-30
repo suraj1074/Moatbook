@@ -1,10 +1,10 @@
 ---
 name: reassess
-description: "Rethink the thesis and tracking for the active stock in light of new evidence, and propose complete updated documents for the user to accept."
+description: "Use before any change to thesis.md or tracking.md: rethink the thesis and tracking for the active stock in light of new evidence, propose complete updated documents for the user to accept, and write them only after they say yes."
 ---
 Reassess the active stock. If no stock is active, tell the user to select one and stop.
 
-Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. First load the instructions "core-docs": they have the formats and the rules for consolidating rows.
+Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. The formats of both documents and the rules for consolidating rows are in the bundled file formats.md. Load it before Step 4 with load_instructions (name "reassess", file "formats.md").
 
 ## Step 1. Know what is there
 thesis.md and tracking.md are in the context. Read them as written: the thesis claims, the "what would change my mind" triggers, every key item, every risk, every development. If thesis.md is still the unwritten template, this is an initial draft: use research/first-look-*.md, research/hypotheses.md and financials/ as the evidence base.
@@ -28,4 +28,4 @@ Do not write the files in this turn. Keep the whole reply under about 700 words:
 Then ask: "Shall I apply this to thesis.md and tracking.md?" and end your reply.
 
 ## Step 5. After the user says yes
-Write both complete documents with write_file, following the formats in "core-docs" and matching what you showed. If the user asks for changes, revise and ask again. Then reply in one or two lines.
+Write BOTH complete documents with write_file, every time, even when one barely changes, so they stay consistent. Never use edit_file on them and never write a fragment: each document is replaced as a whole, so include the version line, the dates (today's date is in the context) and the change log. Follow formats.md and match what you showed. If the user asks for changes, revise and ask again. Then reply in one or two lines.
