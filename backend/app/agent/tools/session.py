@@ -15,9 +15,9 @@ class ToolSession(ToolContext):
         settings: Settings,
         mcp: McpBridge | None = None,
         fetch: FetchFn | None = None,
-        user_text: str = "",
+        user_message: str = "",
     ) -> None:
-        super().__init__(ws, settings, mcp, fetch, user_text)
+        super().__init__(ws, settings, mcp, fetch, user_message)
         self.tools = build_tools(self)
         self._by_name = {t.name: t for t in self.tools}
 

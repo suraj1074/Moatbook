@@ -29,6 +29,9 @@ SCREENER_TOOLS = {
     "get_forward_outlook",
     "compare_to_sector",
 }
+# These are called by the app itself to write financials/screener.md. The model reads that file instead, so it is not
+# offered the same data a second time as JSON that it could copy wrongly.
+USED_BY_THE_APP = {"get_quarterly_results", "get_financials", "get_shareholding_pattern", "get_peer_comparison"}
 MAX_ERROR_CHARS = 4000
 
 
@@ -60,4 +63,5 @@ class McpTool(Tool):
 
 
 def mcp_tools(bridge: McpBridge) -> list[Tool]:
-    return [McpTool(spec) for spec in bridge.specs()]
+    """The data-service tools the model may call (not the ones the app uses to build screener.md)."""
+    return [McpTool(spec) for spec in bridge.specs() if spec["toolSpec"]["name"] not in USED_BY_THE_APP]

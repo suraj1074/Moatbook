@@ -92,7 +92,12 @@ class Settings(BaseSettings):
     max_downloads_per_turn: int = 5
     max_download_mb: int = 150
     # How documents are downloaded. Only these hosts (and their subdomains) are ever contacted.
-    download_allowed_hosts: list[str] = ["bseindia.com", "nseindia.com", "nseindia.in", "screener.in"]
+    download_allowed_hosts: list[str] = [
+        "bseindia.com", "nseindia.com", "nseindia.in", "screener.in",
+        # credit rating agencies: their rationales may be PDFs or web pages
+        "crisilratings.com", "crisil.com", "icra.in", "careratings.com", "careedge.in",
+        "indiaratings.co.in", "acuite.in", "brickworkratings.com", "infomerics.com",
+    ]
     download_max_redirects: int = 4
     download_total_timeout_s: int = 150     # the whole download, from first byte requested to last byte saved
     download_connect_timeout_s: int = 10

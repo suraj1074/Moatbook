@@ -10,14 +10,14 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 
 from app.config import Settings
-from app.downloader import fetch_pdf
+from app.downloader import Fetched, fetch_document
 from app.mcp_bridge import McpBridge
 from app.workspace import Workspace, WorkspaceError
 
-FetchFn = Callable[[str, int], BinaryIO]
+FetchFn = Callable[[str, int, bool], Fetched]   # (url, max bytes, accept a web page too) -> the document
 URL_RE = re.compile(r"https://[^\s\"'<>\\)\]]+")
 
 
@@ -55,13 +55,15 @@ class ToolContext:
         settings: Settings,
         mcp: McpBridge | None = None,
         fetch: FetchFn | None = None,
-        user_text: str = "",
+        user_message: str = "",
     ) -> None:
         self.ws = ws
         self.settings = settings
         self.mcp = mcp                    # the Screener data service, or None when it is switched off
-        self.fetch: FetchFn = fetch or (lambda url, max_bytes: fetch_pdf(url, max_bytes, settings))   # replaced in tests
-        self.seen_urls: set[str] = set(URL_RE.findall(user_text))   # the only URLs a download may use
+        self.fetch: FetchFn = fetch or (lambda url, max_bytes, allow_html: fetch_document(url, max_bytes, settings, allow_html))   # replaced in tests
+        # The only links a download may use: the ones the user typed in their message (so they can say "get this
+        # report" and paste a link), plus, later, the ones found in data-service results.
+        self.seen_urls: set[str] = set(URL_RE.findall(user_message))
         self.downloads = 0
         self.changed: list[str] = []      # files a tool created or changed, so the UI can refresh them
         self.edits: list[EditResult] = [] # edits to show the user as diffs

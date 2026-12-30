@@ -18,7 +18,7 @@ def test_create_stock_makes_folders_and_templates(ws):
     base = ws.root / "stocks" / "HDFCBANK"
     for name in ("financials", "sources", "research"):
         assert (base / name).is_dir()
-    for name in ("annual-reports", "concalls", "presentations", "announcements", "other"):
+    for name in ("annual-reports", "concalls", "presentations", "announcements", "credit-ratings", "other"):
         assert (base / "sources" / name).is_dir()
     assert "HDFCBANK" in (base / "thesis.md").read_text()
     assert (base / "tracking.md").is_file()
