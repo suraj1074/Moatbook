@@ -6,13 +6,17 @@ Front matter:
     name                       must equal the folder name: lowercase letters, digits and hyphens
     description                what the skill does and when to use it (always shown to the model)
     user-invocable             default true: the user can run it as a slash command (/name)
-    disable-model-invocation   default false: the model can load it by name with load_instructions
+    disable-model-invocation   default false: the model can load it by name with load_skill
 
 Both flag names follow Claude Code, so a skill folder works there too. Other front matter keys are allowed and ignored.
 
 Bundled files: any other file directly inside the skill folder (formats, templates) is listed after the instructions when
 the model loads the skill, and the model loads one by name. SKILL.md says when to load it. Skills are read from disk on
 every call, so an edit applies without a restart.
+
+Skills are read only from SKILLS_DIR (inside the app code, not the workspace). The model chooses a skill by name from the
+list it was given and a bundled file from that skill's own list; it never supplies a path, and the write tools cannot
+reach this directory.
 """
 from __future__ import annotations
 
@@ -82,7 +86,7 @@ def parse_skill(folder_name: str, raw: str, files: tuple[str, ...] = ()) -> Skil
 
 
 def _bundled_files(folder: Path) -> tuple[str, ...]:
-    return tuple(sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != SKILL_FILE and not p.name.startswith(".")))
+    return tuple(sorted(p.name for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.name != SKILL_FILE and not p.name.startswith(".")))
 
 
 def read_bundled_file(skill: Skill, file: str, directory: Path | None = None) -> str:
@@ -92,6 +96,11 @@ def read_bundled_file(skill: Skill, file: str, directory: Path | None = None) ->
     return ((directory or SKILLS_DIR) / skill.name / file).read_text(encoding="utf-8")
 
 
+def model_skills(directory: Path | None = None) -> dict[str, Skill]:
+    """The skills the model may load with load_skill (not marked disable-model-invocation)."""
+    return {name: s for name, s in load_skills(directory).items() if s.model_invocable}
+
+
 def load_skills(directory: Path | None = None) -> dict[str, Skill]:
     """All valid skills by name. A broken skill is logged and skipped so one bad edit cannot take the chat down."""
     directory = directory or SKILLS_DIR
@@ -99,6 +108,8 @@ def load_skills(directory: Path | None = None) -> dict[str, Skill]:
     if not directory.is_dir():
         return skills
     for path in sorted(directory.glob(f"*/{SKILL_FILE}")):
+        if path.is_symlink() or path.parent.is_symlink():
+            continue          # a skill is a real folder inside the skills directory, never a link out of it
         try:
             skills[path.parent.name] = parse_skill(path.parent.name, path.read_text(encoding="utf-8"), _bundled_files(path.parent))
         except SkillError as exc:

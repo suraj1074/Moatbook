@@ -2,8 +2,7 @@ import pytest
 
 from app.agent import skills
 from app.agent.commands import expand_command, list_commands
-from app.agent.prompts import topics
-from app.agent.skills import SkillError, load_skills, parse_skill
+from app.agent.skills import SkillError, load_skills, model_skills, parse_skill
 
 
 def write(root, name, front, body="Do the thing."):
@@ -73,17 +72,31 @@ def test_user_only_and_model_only_skills(tmp_path, monkeypatch):
     write(tmp_path, "theirs", "name: theirs\ndescription: d\ndisable-model-invocation: true", "Body.")
     monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
     assert [c["name"] for c in list_commands()] == ["theirs"] and expand_command("/mine") == "/mine"
-    assert set(topics()) == {"mine"}
+    assert set(model_skills()) == {"mine"}
 
 
-def test_a_new_skill_folder_becomes_a_command_and_a_topic(tmp_path, monkeypatch):
+def test_a_new_skill_folder_becomes_a_command_and_a_model_skill(tmp_path, monkeypatch):
     write(tmp_path, "my-check", "name: my-check\ndescription: my own check", "Check it.")
     monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
     assert list_commands() == [{"name": "my-check", "description": "my own check"}]
     assert expand_command("/my-check now") == "Check it.\n\nExtra instructions from the user: now"
-    assert topics() == {"my-check": ("my own check", "Check it.")}
+    assert {n: (k.description, k.body) for n, k in model_skills().items()} == {"my-check": ("my own check", "Check it.")}
 
 
 def test_the_shipped_skills_are_all_valid():
     folders = {p.parent.name for p in skills.SKILLS_DIR.glob("*/SKILL.md")}
     assert folders and folders == set(load_skills())
+
+
+def test_links_are_not_followed_out_of_the_skills_directory(tmp_path, monkeypatch):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "SKILL.md").write_text("---\nname: linked\ndescription: d\n---\nB")
+    (outside / "secret.md").write_text("secret")
+    root = tmp_path / "skills"
+    write(root, "demo", "name: demo\ndescription: d")
+    (root / "linked").symlink_to(outside, target_is_directory=True)
+    (root / "demo" / "link.md").symlink_to(outside / "secret.md")
+    monkeypatch.setattr(skills, "SKILLS_DIR", root)
+    assert set(load_skills()) == {"demo"}
+    assert load_skills()["demo"].files == ()

@@ -4,7 +4,7 @@ description: "Use before any change to thesis.md or tracking.md: rethink the the
 ---
 Reassess the active stock. If no stock is active, tell the user to select one and stop.
 
-Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. The formats of both documents and the rules for consolidating rows are in the bundled file formats.md. Load it before Step 4 with load_instructions (name "reassess", file "formats.md").
+Purpose: decide whether the thesis still holds and propose complete, consistent updates to thesis.md and tracking.md. The user decides: you present the assessment and the exact changes in the chat and write only after they say yes. The formats of both documents and the rules for consolidating rows are in the bundled file formats.md. Load it before Step 4 with load_skill (name "reassess", file "formats.md").
 
 ## Step 1. Know what is there
 thesis.md and tracking.md are in the context. Read them as written: the thesis claims, the "what would change my mind" triggers, every key item, every risk, every development. If thesis.md is still the unwritten template, this is an initial draft: use research/first-look-*.md, research/hypotheses.md and financials/ as the evidence base.
