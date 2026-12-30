@@ -158,3 +158,75 @@ def test_the_years_asked_for_and_the_timeout_come_from_settings(stock, settings)
     ToolSession(stock, settings, mcp).run("refresh_financials", {"stock": "POLYCAB"})
     assert {args["years"] for name, args, _t in mcp.calls if name == "get_financials"} == {4}
     assert {timeout for _n, _a, timeout in mcp.calls} == {7}
+
+
+# ------------------------------------------------------------------ the raw snapshot behind screener.md
+def snapshot(ws):
+    return fin.load_snapshot(ws, "POLYCAB")
+
+
+def test_the_raw_data_is_kept_with_full_precision(stock):
+    fin.refresh(stock, fake_call(), "POLYCAB", 10, today="2026-12-27")
+    snap = snapshot(stock)
+    assert snap["symbol"] == "POLYCAB" and snap["fetched"] == "2026-12-27" and snap["version"] == 1
+    assert list(snap["sections"]) == fin.SECTIONS
+    quarterly = snap["sections"]["Quarterly Results"]
+    assert quarterly["stale"] is None and quarterly["fetched"] == "2026-12-27"
+    call = quarterly["calls"][0]
+    assert call["tool"] == "get_quarterly_results" and call["args"] == {"symbol": "POLYCAB"}
+    assert call["data"]["quarters"] and isinstance(call["data"]["rows"][0]["values"][0], float)   # numbers stay numbers, not text
+
+
+def test_the_snapshot_holds_every_call_that_made_a_section(stock):
+    fin.refresh(stock, fake_call(), "POLYCAB", 4, today="2026-12-27")
+    pl = snapshot(stock)["sections"]["Profit & Loss"]["calls"]
+    assert [(c["tool"], c["args"]["statement"], c["args"]["years"]) for c in pl] == [("get_financials", "profit_loss", 4)]
+
+
+def test_the_markdown_shows_what_the_snapshot_holds_except_rows_the_tool_derived(stock):
+    fin.refresh(stock, fake_call(), "POLYCAB", 10, today="2026-12-27")
+    labels = [row["label"] for row in snapshot(stock)["sections"]["Quarterly Results"]["calls"][0]["data"]["rows"]]
+    text = read(stock)
+    derived = [l for l in labels if fin.DERIVED_PL.search(l)]
+    assert derived                                              # the data service did return growth rows ...
+    assert all(l not in text for l in derived)                  # ... screener.md leaves them out ...
+    assert all(l in text for l in labels if l not in derived)   # ... and shows everything else
+    # the snapshot is the complete record, so code can use the rows the markdown hides
+
+
+def test_a_failed_section_keeps_its_previous_raw_data_and_is_flagged(stock):
+    fin.refresh(stock, fake_call(), "POLYCAB", 10, today="2026-12-01")
+    before = snapshot(stock)["sections"]["Balance Sheet"]["calls"]
+    fin.refresh(stock, fake_call(failing={"balance_sheet"}), "POLYCAB", 10, today="2026-12-27")
+    snap = snapshot(stock)
+    kept = snap["sections"]["Balance Sheet"]
+    assert kept["calls"] == before and kept["fetched"] == "2026-12-01" and "405" in kept["stale"]
+    assert snap["sections"]["Cash Flows"]["fetched"] == "2026-12-27" and snap["sections"]["Cash Flows"]["stale"] is None
+
+
+def test_a_section_that_never_loaded_has_no_data_and_says_why(stock):
+    fin.refresh(stock, fake_call(failing={"get_peer_comparison"}), "POLYCAB", 10, today="2026-12-27")
+    peers = snapshot(stock)["sections"]["Peer comparison"]
+    assert peers["calls"] == [] and peers["fetched"] is None and "405" in peers["stale"]
+
+
+def test_the_snapshot_is_hidden_from_the_tree_and_the_ai(stock, settings):
+    fin.refresh(stock, fake_call(), "POLYCAB", 10, today="2026-12-27")
+    assert (stock.root / "stocks/POLYCAB/financials/.screener.json").is_file()
+    assert ".screener.json" not in str(stock.tree())
+    with pytest.raises(ToolError):
+        ToolSession(stock, settings).run("read_file", {"path": "stocks/POLYCAB/financials/.screener.json"})
+
+
+def test_a_missing_or_damaged_snapshot_reads_as_none(stock):
+    assert fin.load_snapshot(stock, "POLYCAB") is None
+    fin.snapshot_path(stock, "POLYCAB").write_text("{ not json")
+    assert fin.load_snapshot(stock, "POLYCAB") is None
+    fin.snapshot_path(stock, "POLYCAB").write_text('{"version": 99}')
+    assert fin.load_snapshot(stock, "POLYCAB") is None
+
+
+def test_the_tool_does_not_report_the_hidden_file_as_a_change(stock, settings):
+    s = ToolSession(stock, settings, FakeMcp(fake_call()))
+    s.run("refresh_financials", {"stock": "polycab"})
+    assert s.changed == ["stocks/POLYCAB/financials/screener.md"]

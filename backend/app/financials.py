@@ -7,9 +7,11 @@ follows the Screener company page, with Screener's own row labels. Rows the data
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from app.workspace import Workspace, write_atomic
 
@@ -20,11 +22,14 @@ SECTIONS = [
     "Shareholding Pattern", "Peer comparison",
 ]
 DERIVED_PL = re.compile(r"growth|yoy", re.IGNORECASE)
+SNAPSHOT_NAME = ".screener.json"
+SNAPSHOT_VERSION = 1
 
 
 @dataclass
 class RefreshResult:
     path: str
+    snapshot_path: str = ""
     fetched: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
 
@@ -126,17 +131,29 @@ def _peers(call: Call, symbol: str) -> str:
     raise ValueError("unexpected peer table shape")
 
 
-def _builders(call: Call, symbol: str, years: int) -> dict[str, Callable[[], str]]:
+def _builders(symbol: str, years: int) -> dict[str, Callable[[Call], str]]:
+    """Section name -> a function that, given a way to call the data service, returns the section's Markdown."""
     return {
-        "Top ratios": lambda: _top_ratios(call, symbol),
-        "Quarterly Results": lambda: _quarterly(call, symbol),
-        "Profit & Loss": lambda: _annual(call, symbol, years, "profit_loss", lambda l: bool(DERIVED_PL.search(l)), with_ttm=True),
-        "Balance Sheet": lambda: _annual(call, symbol, years, "balance_sheet", lambda _l: False),
-        "Cash Flows": lambda: _annual(call, symbol, years, "cash_flow", lambda l: l == "Free Cash Flow" or l.startswith("CFO/")),
-        "Ratios": lambda: _ratios(call, symbol, years),
-        "Shareholding Pattern": lambda: _shareholding(call, symbol),
-        "Peer comparison": lambda: _peers(call, symbol),
+        "Top ratios": lambda call: _top_ratios(call, symbol),
+        "Quarterly Results": lambda call: _quarterly(call, symbol),
+        "Profit & Loss": lambda call: _annual(call, symbol, years, "profit_loss", lambda l: bool(DERIVED_PL.search(l)), with_ttm=True),
+        "Balance Sheet": lambda call: _annual(call, symbol, years, "balance_sheet", lambda _l: False),
+        "Cash Flows": lambda call: _annual(call, symbol, years, "cash_flow", lambda l: l == "Free Cash Flow" or l.startswith("CFO/")),
+        "Ratios": lambda call: _ratios(call, symbol, years),
+        "Shareholding Pattern": lambda call: _shareholding(call, symbol),
+        "Peer comparison": lambda call: _peers(call, symbol),
     }
+
+
+def _recording(call: Call, calls: list[dict]) -> Call:
+    """The same call, but every answer is also kept (in `calls`) for the snapshot."""
+
+    def record(name: str, args: dict) -> dict:
+        data = call(name, args)
+        calls.append({"tool": name, "args": args, "data": data})
+        return data
+
+    return record
 
 
 def _existing_sections(text: str | None) -> dict[str, str]:
@@ -156,13 +173,30 @@ def _existing_sections(text: str | None) -> dict[str, str]:
     return out
 
 
+# ---------------------------------------------------------------- the raw snapshot
+def snapshot_path(ws: Workspace, symbol: str) -> Path:
+    return ws.root / "stocks" / symbol / "financials" / SNAPSHOT_NAME
+
+
+def load_snapshot(ws: Workspace, symbol: str) -> dict | None:
+    """The raw data behind screener.md: {"symbol", "fetched", "sections": {name: {"fetched", "stale", "calls": [...]}}}.
+    None if there is none yet or it cannot be read."""
+    try:
+        data = json.loads(snapshot_path(ws, symbol).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("version") == SNAPSHOT_VERSION else None
+
+
 # ---------------------------------------------------------------- entry point
 def refresh(ws: Workspace, call: Call, symbol: str, years: int, today: str | None = None) -> RefreshResult:
-    """Write financials/screener.md. `years` is how many years of annual statements to include."""
+    """Write financials/screener.md and the raw snapshot behind it. `years` is how many years of annual statements to include."""
     today = today or dt.date.today().isoformat()
     path = ws.root / "stocks" / symbol / "financials" / "screener.md"
     old = _existing_sections(path.read_text(encoding="utf-8") if path.is_file() else None)
-    result = RefreshResult(ws.rel(path))
+    previous = (load_snapshot(ws, symbol) or {}).get("sections", {})
+    result = RefreshResult(ws.rel(path), ws.rel(snapshot_path(ws, symbol)))
+    sections: dict[str, dict] = {}
     parts = [
         f"# {symbol} - Screener data",
         "",
@@ -170,17 +204,23 @@ def refresh(ws: Workspace, call: Call, symbol: str, years: int, today: str | Non
         "Written by the app from the data tools; edits are overwritten on refresh. Growth rates and free cash flow are not Screener rows, so they are in custom-ratios.md.",
         "",
     ]
-    for name, build in _builders(call, symbol, years).items():
+    for name, build in _builders(symbol, years).items():
+        calls: list[dict] = []
         try:
-            body = build()
+            body = build(_recording(call, calls))
             result.fetched.append(name)
+            sections[name] = {"fetched": today, "stale": None, "calls": calls}
         except Exception as exc:  # noqa: BLE001 - one failing section must not lose the others
             reason = str(exc)[:80] or type(exc).__name__
             result.failed[name] = reason
             body = old.get(name) or f"Not available: {reason}."
             if old.get(name):
-                previous = re.sub(r"^_Stale:[^\n]*\n\n", "", old[name])
-                body = f"_Stale: not refreshed on {today} ({reason})._\n\n{previous}"
+                previous_text = re.sub(r"^_Stale:[^\n]*\n\n", "", old[name])
+                body = f"_Stale: not refreshed on {today} ({reason})._\n\n{previous_text}"
+            kept = previous.get(name) or {"fetched": None, "calls": []}
+            sections[name] = {"fetched": kept.get("fetched"), "stale": reason, "calls": kept.get("calls", [])}
         parts += [f"## {name}", body, ""]
     write_atomic(path, "\n".join(parts))
+    snapshot = {"version": SNAPSHOT_VERSION, "symbol": symbol, "fetched": today, "source": "Screener.in via screener-mcp", "sections": sections}
+    write_atomic(snapshot_path(ws, symbol), json.dumps(snapshot, ensure_ascii=False, indent=1))
     return result
