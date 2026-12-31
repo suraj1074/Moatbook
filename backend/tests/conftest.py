@@ -14,6 +14,31 @@ from app.main import create_app
 from app.workspace import Workspace
 
 
+class FakeLLM:
+    """Plays back scripted turns. Each turn is a list of content blocks; a toolUse block makes the
+    stop reason 'tool_use'. Records every request so tests can inspect what was sent."""
+
+    def __init__(self, turns):
+        self.turns = list(turns)
+        self.calls = []
+
+    def stream(self, model_id, system, messages, tools, max_tokens):
+        self.calls.append({"model_id": model_id, "system": system, "messages": list(messages), "tools": tools})
+        content = self.turns.pop(0)
+        for block in content:
+            if "reasoningContent" in block:
+                yield {"type": "thinking_delta", "text": block["reasoningContent"]["reasoningText"]["text"]}
+            elif "text" in block:
+                yield {"type": "text_delta", "text": block["text"]}
+        has_tool = any("toolUse" in b for b in content)
+        yield {
+            "type": "message",
+            "content": content,
+            "stop_reason": "tool_use" if has_tool else "end_turn",
+            "usage": {"inputTokens": 10, "outputTokens": 5, "cacheReadInputTokens": 3},
+        }
+
+
 @pytest.fixture
 def settings(tmp_path):
     return Settings(workspace=tmp_path / "ws", frontend_dist=tmp_path / "no-dist", screener_enabled=False, _env_file=None)
@@ -28,8 +53,8 @@ def ws(settings):
 
 @pytest.fixture
 def make_client(settings):
-    def _make():
-        app = create_app(settings)
+    def _make(llm=None):
+        app = create_app(settings, llm_factory=(lambda model_key: llm) if llm else None)
         return TestClient(app, base_url="http://127.0.0.1:8000")
     return _make
 

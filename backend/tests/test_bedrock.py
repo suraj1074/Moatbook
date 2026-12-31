@@ -81,7 +81,7 @@ def test_summarized_thinking_is_requested_unless_switched_off(monkeypatch):
     assert "additionalModelRequestFields" not in llm.client.kwargs
 # --- credential pre-check and profile selection ---
 import pytest
-from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
+from botocore.exceptions import ClientError, ProfileNotFound
 from app.config import Settings
 from app.llm.base import LLMError
 from app.llm.bedrock import check_credentials

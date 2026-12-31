@@ -62,6 +62,27 @@ class Settings(BaseSettings):
 
     max_agent_steps: int = 40
     max_output_tokens: int = 16000
+    # A reply cut off by the output limit is continued up to this many times before the user is asked to press Continue.
+    agent_max_continuations: int = 2
+    # Long tool-heavy runs: once the conversation passes this many characters (about 90k tokens), the oldest tool
+    # results are replaced by their first `agent_stub_chars` characters. The newest `agent_keep_recent_messages` stay whole.
+    agent_history_budget_chars: int = 350_000
+    agent_keep_recent_messages: int = 4
+    agent_stub_chars: int = 400
+    # The one-line summary of a tool result shown in the chat.
+    tool_summary_chars: int = 160
+    # What the model is given besides the conversation: the thesis and tracking files, the open file, and the file
+    # list of the stock. Earlier messages are dropped, oldest first, beyond `chat_history_chars` (about 30k tokens).
+    context_max_file_chars: int = 14_000
+    context_max_open_file_chars: int = 20_000
+    context_max_listed_files: int = 80
+    chat_history_chars: int = 120_000
+    # The most one chat request may carry. It stops a runaway client; ordinary use is far below it.
+    chat_max_messages: int = 200
+    chat_max_message_chars: int = 200_000
+    chat_max_chips: int = 20            # passages quoted from documents in one message
+    chat_max_chip_chars: int = 20_000   # one quoted passage
+    chat_max_question_chars: int = 4_000  # the question attached to a quoted passage
     # Ask Claude for a summary of its reasoning and stream it to the chat while it works.
     show_thinking: bool = True
     # How much the model thinks: low, medium, high, ... None leaves it to the model's own default.
