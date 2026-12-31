@@ -19,6 +19,18 @@ export const api = {
 
   models: () => fetch('/api/models').then((r) => json<{ default: string; models: ModelInfo[] }>(r)),
 
+  searchCompanies: (q: string, signal?: AbortSignal) =>
+    fetch(`/api/companies/search?q=${encodeURIComponent(q)}`, { signal }).then((r) =>
+      json<{ available: boolean; results: { symbol: string; name: string; added: boolean }[] }>(r),
+    ),
+
+  createStock: (symbol: string, name?: string) =>
+    fetch('/api/stocks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, name }),
+    }).then((r) => json<{ symbol: string; path: string; thesis: string }>(r)),
+
   health: () => fetch('/api/health').then((r) => json<{ ok: boolean; data_tools: string }>(r)),
 
   listChats: (key: string) => fetch(`/api/chats/${encodeURIComponent(key)}`).then((r) => json<{ chats: ChatMeta[] }>(r)),
