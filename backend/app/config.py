@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     tool_default_pdf_pages: int = 5       # pages read when the model gives no end page
     tool_default_search_hits: int = 15    # matches returned when the model gives no limit
     tool_max_file_mb: int = 5             # largest text file the model may read or search
+    tool_search_hits_per_file: int = 3    # matches shown per file by search_documents
+    tool_max_search_files: int = 40       # most files one search_documents call searches
     # How search_in_file finds matches. "keyword" is the only backend today; see agent/tools/search/backends.py.
     search_backend: str = "keyword"
     # The ratio calculator.

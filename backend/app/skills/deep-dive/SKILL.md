@@ -13,7 +13,7 @@ The user names it, or points at an item in research/deep-dives.md (for example "
 Read research/hypotheses.md, the deep-dives.md item (why it matters, where to look, what a useful answer looks like) and any research/ notes on the same topic. Do not redo what is there: build on it, and look only for what is new or missing.
 
 ## Step 2. Gather evidence
-Use the data tools and the documents in sources/. Download only what the question needs, and look in every sources/ subfolder first. Read selectively: search_in_file, then read_file for the pages that matter. Prefer primary sources (annual report, concall, filings) over summaries and news. Do all arithmetic with calculate_ratios, never by hand. If a document you need is missing and cannot be downloaded, say exactly which one the user should add.
+Use the data tools and the documents in sources/. Download only what the question needs, and look in every sources/ subfolder first. Read selectively: find where it is discussed with search_documents (all of the company's files) or search_in_file (one file), then read_file for the pages that matter. Prefer primary sources (annual report, concall, filings) over summaries and news. Do all arithmetic with calculate_ratios, never by hand. If a document you need is missing and cannot be downloaded, say exactly which one the user should add.
 
 ## Step 3. Reason from the evidence
 - Answer the question directly, then separate what the evidence shows from what you infer.

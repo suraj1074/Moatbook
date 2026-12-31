@@ -29,7 +29,7 @@ State the basis you use (consolidated unless the data says otherwise) and the da
 From get_document_list and the announcements, download up to 5 documents with download_document (skip any already in sources/, look in every subfolder): the latest annual report, \
 the two latest earnings-call transcripts, the latest results or investor presentation (look for it in the announcements), and the latest credit rating rationale if there is one \
 (find it with get_company_announcements, category credit_rating; its link may be a PDF or a web page; use kind credit_rating). If a download fails, record the exact document under "Data gaps" and move on.
-Read selectively with search_in_file and read_file: the pages that matter, not whole documents.
+Read selectively: find the pages with search_documents (all files at once) or search_in_file (one file), then read_file for the pages that matter, not whole documents.
 - annual report: what the business does and how it earns, the industry and competitive position, segment mix, stated strategy, capex plans, risk factors, auditor remarks, related-party dealings (the business and industry pages feed "Company in brief", so read those first)
 - calls and presentation: guidance, margin drivers, demand and order-book commentary, capex, anything management is defensive about
 
