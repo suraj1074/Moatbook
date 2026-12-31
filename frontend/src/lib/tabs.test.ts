@@ -80,6 +80,14 @@ describe('activateTab and closeTab', () => {
     expect(setOf(sets, 'ABC').tabs.find((t) => t.path === f(1))).toMatchObject({ page: 120, zoom: 1.45, scroll: 900, nonce: 3 })
   })
 
+  it('restores how far into the page a PDF was, but a citation goes to the top of its page', () => {
+    let { sets } = open({}, f(1), 1)
+    sets = open(sets, f(2), 2).sets
+    sets = activateTab(sets, 'ABC', f(1), 3, { page: 12, offset: 0.4, zoom: 1.2 })
+    expect(setOf(sets, 'ABC').tabs.find((t) => t.path === f(1))).toMatchObject({ page: 12, offset: 0.4 })
+    sets = openTab(sets, f(1), { focus: true, nonce: 4, page: 30, view: { page: 12, offset: 0.4 } }).sets
+    expect(setOf(sets, 'ABC').tabs.find((t) => t.path === f(1))).toMatchObject({ page: 30, offset: undefined })
+  })
   it('closing the active tab shows the most recently used remaining one', () => {
     let { sets } = open({}, f(1), 1)
     sets = open(sets, f(2), 2).sets

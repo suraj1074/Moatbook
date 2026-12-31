@@ -54,6 +54,7 @@ export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite }: Pr
               url={api.rawUrl(doc.path)}
               page={doc.page}
               nonce={doc.nonce}
+              offset={doc.offset}
               initialZoom={doc.zoom}
               onView={(patch) => onView(doc.path, patch)}
             />

@@ -9,11 +9,13 @@ interface Props {
   url: string
   /** page to scroll to when the document opens or `nonce` changes */
   page?: number
+  /** how far into that page to start, as a fraction of its height (0 = its top) */
+  offset?: number
   nonce: number
   /** zoom to start with (a tab that was left zoomed) */
   initialZoom?: number
-  /** reports the page and zoom the reader has reached, so a tab can be reopened there */
-  onView?: (patch: { page?: number; zoom?: number }) => void
+  /** reports the place and zoom the reader has reached, so a tab can be reopened there */
+  onView?: (patch: { page?: number; offset?: number; zoom?: number }) => void
 }
 
 const MIN_ZOOM = 0.5
@@ -23,14 +25,15 @@ const GAP = 12
 /** Horizontal room kept free around the pages when fitting to the width. */
 const SIDE_PADDING = 24
 
-export default function PdfViewer({ url, page, nonce, initialZoom, onView }: Props) {
+export default function PdfViewer({ url, page, offset, nonce, initialZoom, onView }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const { doc, base, error } = usePdfDocument(url)
   const [width, setWidth] = useState(0)
   const [zoom, setZoom] = useState(initialZoom ?? 1)
   const [current, setCurrent] = useState(1)
   const [goto, setGoto] = useState('')
-  const currentRef = useRef(1)
+  /** the page at the top of the view and how far into it the view starts, kept to return to after zooming */
+  const place = useRef({ page: 1, offset: 0 })
 
   // Fit to the panel width.
   useLayoutEffect(() => {
@@ -44,15 +47,16 @@ export default function PdfViewer({ url, page, nonce, initialZoom, onView }: Pro
 
   const scale = base && width ? Math.max(((width - SIDE_PADDING) / base.w) * zoom, 0.1) : 0
 
-  const scrollToPage = (n: number) => {
+  /** Scroll so that page `n`, `into` of the way down it (0 to 1), is at the top. */
+  const scrollToPage = (n: number, into = 0) => {
     const el = scrollRef.current?.querySelector<HTMLElement>(`[data-page-number="${n}"]`)
-    if (el && scrollRef.current) scrollRef.current.scrollTop = el.offsetTop - GAP
+    if (el && scrollRef.current) scrollRef.current.scrollTop = el.offsetTop - GAP + into * el.offsetHeight
   }
 
   // Jump to the requested page (citation click, reopen) once the layout exists.
   useEffect(() => {
     if (!doc || !scale) return
-    const id = requestAnimationFrame(() => scrollToPage(Math.min(Math.max(page ?? 1, 1), doc.numPages)))
+    const id = requestAnimationFrame(() => scrollToPage(Math.min(Math.max(page ?? 1, 1), doc.numPages), offset ?? 0))
     return () => cancelAnimationFrame(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, page, nonce, scale > 0])
@@ -66,26 +70,27 @@ export default function PdfViewer({ url, page, nonce, initialZoom, onView }: Pro
   const prevScale = useRef(0)
   useEffect(() => {
     if (prevScale.current && scale && prevScale.current !== scale) {
-      requestAnimationFrame(() => scrollToPage(currentRef.current))
+      requestAnimationFrame(() => scrollToPage(place.current.page, place.current.offset))
     }
     prevScale.current = scale
   }, [scale])
 
-  // The page nearest the top of the view is the current one.
   const onScroll = () => {
     const el = scrollRef.current
     if (!el) return
+    const pages = Array.from(el.querySelectorAll<HTMLElement>('[data-page-number]'))
+    // Where the reader is: the page at the top of the view, and how far into it.
+    const top = el.scrollTop + GAP
+    const atTop = pages.find((p) => p.offsetTop + p.offsetHeight > top)
+    if (atTop) {
+      place.current = { page: Number(atTop.dataset.pageNumber), offset: Math.min(Math.max((top - atTop.offsetTop) / atTop.offsetHeight, 0), 1) }
+      onView?.(place.current)
+    }
+    // The page shown in the toolbar: the one nearest the top third of the view.
     const probe = el.scrollTop + el.clientHeight / 3
-    for (const p of el.querySelectorAll<HTMLElement>('[data-page-number]')) {
-      if (p.offsetTop + p.offsetHeight >= probe) {
-        const n = Number(p.dataset.pageNumber)
-        if (n !== currentRef.current) {
-          currentRef.current = n
-          setCurrent(n)
-          onView?.({ page: n })
-        }
-        return
-      }
+    const nearest = pages.find((p) => p.offsetTop + p.offsetHeight >= probe)
+    if (nearest) {
+      setCurrent(Number(nearest.dataset.pageNumber))
     }
   }
 

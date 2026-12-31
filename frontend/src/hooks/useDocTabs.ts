@@ -16,7 +16,7 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
   const counter = useRef(0)
   const [tabSets, setTabSets] = useState<TabsByStock>(loadTabs)
   const tabsRef = useRef(tabSets)
-  /** where each open file was left (page, zoom, scroll); a ref because it changes on every scroll */
+  /** where each open file was left (page and how far into it, zoom, scroll); a ref because it changes on every scroll */
   const views = useRef<Record<string, ViewState>>({})
 
   const commit = useCallback((next: TabsByStock) => {
@@ -36,7 +36,7 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
   /** open a file in its company's tab strip and show it (a page jumps there) */
   const openFile = useCallback(
     (path: string, page?: number) => {
-      if (page !== undefined) views.current[path] = { ...views.current[path], page, scroll: undefined }
+      if (page !== undefined) views.current[path] = { ...views.current[path], page, scroll: undefined, offset: undefined }
       const res = openTab(tabsRef.current, path, { page, focus: true, nonce: ++counter.current, view: views.current[path] })
       commit(res.sets)
       reportEvicted(res.evicted)

@@ -8,6 +8,7 @@ import { useBackend } from './hooks/useBackend'
 import { useDocTabs } from './hooks/useDocTabs'
 import { useGlobalEvents } from './hooks/useGlobalEvents'
 import { useToasts } from './hooks/useToasts'
+import { forgetPdf } from './hooks/usePdfDocument'
 import { useWorkspace } from './hooks/useWorkspace'
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
     if (files.length === 0) return
     try {
       const res = await api.upload(dir, files)
+      res.saved.forEach((path) => forgetPdf(api.rawUrl(path))) // a replaced PDF must be read again
       await refresh()
       if (res.saved.length) {
         toast(`Added ${res.saved.length} file${res.saved.length > 1 ? 's' : ''} to ${dir}`)

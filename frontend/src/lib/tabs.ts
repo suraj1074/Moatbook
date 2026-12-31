@@ -16,6 +16,8 @@ export interface ViewState {
   page?: number
   zoom?: number
   scroll?: number
+  /** PDF: how far into `page` the reader was, as a fraction of the page height */
+  offset?: number
 }
 
 export const tabKey = (path: string): string => stockOf(path) ?? ''
@@ -24,8 +26,15 @@ export const setOf = (sets: TabsByStock, key: string | null): TabSet => sets[key
 
 /** Put the remembered position into a tab so the viewer reopens it where it was left. */
 function restore(tab: OpenDoc, view: ViewState | undefined, nonce: number, page?: number): OpenDoc {
-  if (page !== undefined) return { ...tab, page, scroll: undefined, zoom: view?.zoom ?? tab.zoom, nonce }
-  return { ...tab, page: view?.page ?? tab.page, scroll: view?.scroll ?? tab.scroll, zoom: view?.zoom ?? tab.zoom, nonce }
+  if (page !== undefined) return { ...tab, page, scroll: undefined, offset: undefined, zoom: view?.zoom ?? tab.zoom, nonce }
+  return {
+    ...tab,
+    page: view?.page ?? tab.page,
+    scroll: view?.scroll ?? tab.scroll,
+    offset: view?.offset ?? tab.offset,
+    zoom: view?.zoom ?? tab.zoom,
+    nonce,
+  }
 }
 
 export interface OpenResult {
