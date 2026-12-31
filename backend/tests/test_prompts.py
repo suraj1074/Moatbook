@@ -28,7 +28,7 @@ def test_system_prompt_lists_the_skills_and_leaves_no_placeholder():
 def test_the_main_prompt_does_not_carry_the_detailed_formats():
     text = prompts.build_system_prompt()
     assert "## Why it could work" not in text and "Q3FY26" not in text          # those live in the reassess skill
-    assert len(text.split()) < 1400
+    assert len(text.split()) < 1600
 
 
 def test_reassess_formats_define_real_period_columns_and_guidance_limits():
