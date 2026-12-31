@@ -1,7 +1,7 @@
 import { api, streamChat } from '../api'
 import { applyChatEvent, forSaving, uid } from '../lib/chatState'
 import { titleFor } from '../lib/chatTitle'
-import type { ChatMessage } from '../types'
+import type { ChatMessage, Chip } from '../types'
 import { draftId, isDraft } from './useChatList'
 import type { ChatList } from './useChatList'
 import type { ChatStore } from './useChatStore'
@@ -12,8 +12,11 @@ const MAX_HISTORY = 30
 export interface SendOptions {
   /** start a chat of its own instead of continuing the open one */
   newChat?: boolean
+  /** passages quoted from documents, each with its question */
+  chips?: Chip[]
   /** called when the message is accepted (not refused because the chat is busy) */
   onAccepted?: () => void
+  onRefused?: () => void
 }
 
 interface Options {
@@ -27,6 +30,8 @@ interface Options {
   /** the AI edited a file; `open` says whether its tab should be added */
   onFileEdited: (path: string, open: boolean) => void
 }
+
+const QUOTE_ONLY_TEXT = { one: 'Answer my question about the quoted passage.', many: 'Answer each of my questions about the quoted passages.' }
 
 /** Sending a message: the chat is saved, the reply is streamed into it, and the chat is saved again. */
 export function useChatSend({ stock, openFile, model, store, chats, onFilesChanged, onFileEdited }: Options) {
@@ -47,7 +52,7 @@ export function useChatSend({ stock, openFile, model, store, chats, onFilesChang
   }
 
   const request = (history: ChatMessage[]) => ({
-    messages: history.map((m) => ({ role: m.role, text: m.text })),
+    messages: history.map((m) => ({ role: m.role, text: m.text, chips: (m.chips ?? []).map(({ id: _id, ...c }) => c) })),
     context: { stock, open_file: openFile },
     model,
   })
@@ -73,17 +78,21 @@ export function useChatSend({ stock, openFile, model, store, chats, onFilesChang
   }
 
   return async (text: string, opts: SendOptions = {}) => {
+    const chips = opts.chips ?? []
     text = text.trim()
-    if (!text) return
+    if (!text && chips.length === 0) return
     const key = chats.key
     let chatId = opts.newChat ? draftId(key) : chats.activeId
-    if (store.busyIds.has(chatId)) return
+    if (store.busyIds.has(chatId)) {
+      opts.onRefused?.()
+      return
+    }
     opts.onAccepted?.()
 
-    const userMsg: ChatMessage = { id: uid(), role: 'user', text }
+    const userMsg: ChatMessage = { id: uid(), role: 'user', text: text || (chips.length > 1 ? QUOTE_ONLY_TEXT.many : QUOTE_ONLY_TEXT.one), chips }
     const reply: ChatMessage = { id: uid(), role: 'assistant', text: '', steps: [], streaming: true, startedAt: Date.now(), lastEventAt: Date.now() }
     const prior = opts.newChat ? [] : (store.messages.current[chatId] ?? [])
-    if (isDraft(chatId)) chatId = await createSavedChat(key, chatId, titleFor(text))
+    if (isDraft(chatId)) chatId = await createSavedChat(key, chatId, titleFor(text || chips[0]?.question || userMsg.text))
 
     store.mutate(chatId, () => [...prior, userMsg, reply])
     if (!isDraft(chatId)) void api.saveChat(key, chatId, { messages: forSaving([...prior, userMsg]) }).catch(() => undefined)

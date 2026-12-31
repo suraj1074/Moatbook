@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
-import type { ImperativePanelHandle } from 'react-resizable-panels'
 import { api } from './api'
 import { ChatPanel } from './components/ChatPanel'
 import { Explorer } from './components/Explorer'
@@ -8,10 +7,13 @@ import { Viewer } from './components/Viewer'
 import { useBackend } from './hooks/useBackend'
 import { useDocTabs } from './hooks/useDocTabs'
 import { useGlobalEvents } from './hooks/useGlobalEvents'
-import { forgetPdf } from './hooks/usePdfDocument'
+import { usePanels } from './hooks/usePanels'
+import { useQuestionBatch } from './hooks/useQuestionBatch'
 import { useToasts } from './hooks/useToasts'
+import { forgetPdf } from './hooks/usePdfDocument'
 import { useWorkspace } from './hooks/useWorkspace'
 import type { TreeNode } from './types'
+
 
 /** Does the company already have a first-look report? Then the chat does not offer to run one. */
 function hasFirstLookReport(stocks: TreeNode[], stock: string | null): boolean {
@@ -25,32 +27,13 @@ export default function App() {
   const reportError = useCallback((message: string) => toast(message, 'error'), [toast])
   const { stocks, activeStock, setActiveStock, refresh } = useWorkspace(reportError)
   const { models, model, setModel, dataStatus } = useBackend()
-  const { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
-  const [sideCollapsed, setSideCollapsed] = useState(false)
-  const [wide, setWide] = useState(false)
-  /** bumps when the AI changes a file, so the open document reloads */
   const [reloadKey, setReloadKey] = useState(0)
-  const chatPanel = useRef<ImperativePanelHandle>(null)
-  const sidePanel = useRef<ImperativePanelHandle>(null)
-
-  const toggleSide = () => {
-    if (sidePanel.current?.isCollapsed()) sidePanel.current.expand()
-    else sidePanel.current?.collapse()
-  }
-  const toggleWide = () => {
-    if (chatPanel.current?.isCollapsed()) chatPanel.current.expand()
-    else chatPanel.current?.collapse()
-  }
+  const { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
+  const { sidePanel, chatPanel, sideCollapsed, setSideCollapsed, wide, setWide, toggleSide, toggleWide, showChat } = usePanels(doc !== null)
+  const questions = useQuestionBatch(activeStock, showChat)
 
   useGlobalEvents({ onFocus: () => void refresh(), onToggleSide: toggleSide })
 
-  // A saved layout must never leave the chat hidden with no way back.
-  useEffect(() => {
-    if (!doc && chatPanel.current?.isCollapsed()) chatPanel.current.expand()
-  }, [doc])
-  useEffect(() => {
-    if (chatPanel.current?.isCollapsed()) chatPanel.current.expand()
-  }, [])
 
   const upload = async (dir: string, files: File[]) => {
     if (files.length === 0) return
@@ -92,6 +75,9 @@ export default function App() {
             models={models}
             model={model}
             onModel={setModel}
+            batch={questions.batch}
+            onBatchSent={questions.sent}
+            onBatchRejected={questions.rejected}
             sideCollapsed={sideCollapsed}
             onExpandSide={toggleSide}
             onCite={openFile}
@@ -99,6 +85,7 @@ export default function App() {
             onFileEdited={(path, open) => {
               void refresh()
               setReloadKey((k) => k + 1)
+              // The first edit of a reply (or a first-look report) gets a tab, without pulling you off the page you are reading.
               if (open) openInBackground(path)
             }}
             hasFirstLook={hasFirstLookReport(stocks, activeStock)}
@@ -106,9 +93,25 @@ export default function App() {
         </Panel>
         <PanelResizeHandle className="handle" />
         <Panel defaultSize={38} minSize={20} order={3}>
-          <Viewer doc={doc} tabs={tabs} onActivate={showTab} onCloseTab={closeDocTab} onView={rememberView} onCite={openFile} reloadKey={reloadKey} wide={wide} onToggleWide={toggleWide} />
+          <Viewer
+            doc={doc}
+            tabs={tabs}
+            onActivate={showTab}
+            onCloseTab={closeDocTab}
+            onView={rememberView}
+            wide={wide}
+            onToggleWide={toggleWide}
+            reloadKey={reloadKey}
+            onCite={openFile}
+            questions={questions.questions}
+            onAddQuestion={questions.add}
+            onRemoveQuestion={questions.remove}
+            onSendQuestions={questions.send}
+          />
         </Panel>
       </PanelGroup>
+
+
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>
