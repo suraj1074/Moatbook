@@ -6,6 +6,7 @@ from app.agent.tools.documents import DownloadDocument
 from app.agent.tools.edit import EditFile, WriteFile
 from app.agent.tools.files import ListFiles, ReadFile
 from app.agent.tools.financials import RefreshFinancials
+from app.agent.tools.skill import LoadSkill
 from app.agent.tools.screener import mcp_tools
 from app.agent.tools.ratios import CalculateRatios, SaveCustomRatios
 from app.agent.tools.search import SearchInFile
@@ -19,6 +20,7 @@ def static_tools() -> list[Tool]:
         SearchInFile(),
         CalculateRatios(),
         SaveCustomRatios(),
+        LoadSkill(),
         EditFile(),
         WriteFile(),
         RefreshFinancials(),
