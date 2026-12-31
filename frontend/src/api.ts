@@ -17,6 +17,11 @@ async function json<T>(res: Response): Promise<T> {
 export const api = {
   tree: () => fetch('/api/tree').then((r) => json<{ stocks: TreeNode[] }>(r)),
   health: () => fetch('/api/health').then((r) => json<{ ok: boolean; data_tools: string }>(r)),
+  text: (path: string) =>
+    fetch(`/api/files/text?path=${encodeURIComponent(path)}`).then((r) =>
+      json<{ path: string; content: string; truncated: boolean }>(r),
+    ),
+  rawUrl: (path: string) => `/api/files/raw?path=${encodeURIComponent(path)}`,
   upload: (dir: string, files: File[]) => {
     const form = new FormData()
     form.append('dir', dir)
