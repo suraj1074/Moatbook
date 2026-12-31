@@ -6,7 +6,8 @@ Moatbook is a private research desk for NSE/BSE-listed companies. Add a company 
 
 Everything runs on your machine. Only the text you chat about is sent to Bedrock.
 
-![Chat on the left, the cited annual-report page on the right](docs/screenshots/workspace.png)
+https://github.com/user-attachments/assets/5863958d-dd8e-4317-936f-1cd425033250
+
 
 ## What you get
 
