@@ -124,6 +124,7 @@ class AgentRun:
             if not tool_uses or (final["stop_reason"] != "tool_use" and not cut_off):
                 yield self.usage.event(self.model_key)
                 return
+            # The model client lists tool calls whose arguments were not valid JSON (see _tool_block in llm/bedrock.py).
             results = yield from self._run_tools(tool_uses, cut_off, final.get("invalid_tool_calls", {}))
             self.messages.append({"role": "user", "content": results})
         yield {"type": "error", "message": f"Stopped after {self.settings.max_agent_steps} tool steps without a final answer. Try a narrower question."}

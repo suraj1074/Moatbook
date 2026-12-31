@@ -319,3 +319,20 @@ def test_the_history_trim_keeps_the_number_of_recent_messages_from_settings(sett
     shrink_history(messages, settings)
     texts = [m["content"][0]["toolResult"]["content"][0]["text"] for m in messages]
     assert all("trimmed" in t for t in texts[:2]) and texts[2] == texts[3] == "y" * 2_000
+
+
+def test_today_is_in_the_configured_time_zone_not_the_servers(ws, settings, monkeypatch):
+    import datetime as dt
+    from app.agent import context
+    monkeypatch.setattr(context, "_now", lambda zone: dt.datetime(2026, 12, 26, 20, 0, tzinfo=dt.timezone.utc).astimezone(zone))
+    assert context.today(settings).isoformat() == "2026-12-27"          # 01:30 in India already
+    settings.timezone = "UTC"
+    assert context.today(settings).isoformat() == "2026-12-26"
+    assert "Today: 2026-12-26" in context.build_context_block(ws, settings, None, None)
+
+
+def test_an_unknown_time_zone_is_refused_at_startup():
+    from app.config import Settings
+    with pytest.raises(ValueError, match="Unknown time zone"):
+        Settings(timezone="Mars/Olympus")
+    assert Settings().timezone == "Asia/Kolkata"

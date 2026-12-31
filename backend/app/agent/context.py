@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from zoneinfo import ZoneInfo
 
 from app.agent.commands import expand_command
 from app.config import Settings
@@ -88,11 +89,20 @@ def _open_file_line(ws: Workspace, open_file: str | None) -> tuple[str | None, s
     return open_file, kind, f"Open file in the viewer: {open_file} ({kind})"
 
 
+def _now(zone: ZoneInfo) -> dt.datetime:
+    return dt.datetime.now(zone)
+
+
+def today(settings: Settings) -> dt.date:
+    """Today's date in the configured time zone (IST by default), whatever the server's own clock is set to."""
+    return _now(ZoneInfo(settings.timezone)).date()
+
+
 def build_context_block(ws: Workspace, settings: Settings, stock: str | None, open_file: str | None) -> str:
     """Today's date, the active stock and its files, then the thesis, the tracking and the open file."""
     stock = ws.valid_stock(stock)
     open_file, open_kind, open_line = _open_file_line(ws, open_file)
-    lines = ["<context>", f"Today: {dt.date.today().isoformat()}", f"Active stock: {stock or 'none selected'}"]
+    lines = ["<context>", f"Today: {today(settings).isoformat()}", f"Active stock: {stock or 'none selected'}"]
     if open_line:
         lines.append(open_line)
     if stock:

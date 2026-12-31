@@ -734,6 +734,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "pyyaml" },
     { name = "screener-mcp" },
+    { name = "tzdata" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -754,6 +755,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "screener-mcp", specifier = ">=0.6.0" },
+    { name = "tzdata", specifier = ">=2024.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
 

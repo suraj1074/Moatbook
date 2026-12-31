@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +61,8 @@ class Settings(BaseSettings):
     models: dict[str, ModelSpec] = DEFAULT_MODELS
     default_model: str = "sonnet"
 
+    # The time zone of "today" as the model sees it (an IANA name). Indian markets: IST.
+    timezone: str = "Asia/Kolkata"
     max_agent_steps: int = 40
     max_output_tokens: int = 16000
     # A reply cut off by the output limit is continued up to this many times before the user is asked to press Continue.
@@ -143,6 +146,15 @@ class Settings(BaseSettings):
     screener_annual_years: int = 10         # years of annual statements written to screener.md
     company_search_cache_size: int = 200    # recent company searches kept, so typing does not repeat calls
     company_search_max_results: int = 8
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Unknown time zone '{value}'. Use an IANA name such as Asia/Kolkata.") from exc
+        return value
 
     @property
     def allowed_hosts(self) -> list[str]:
