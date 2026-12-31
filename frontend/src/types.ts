@@ -17,6 +17,14 @@ export interface ToolStep {
   chars?: number
 }
 
+export interface FileEdit {
+  path: string
+  summary: string
+  diff: string
+  additions: number
+  deletions: number
+  created: boolean
+}
 export interface ChatMeta {
   id: string
   title: string
@@ -40,6 +48,7 @@ export interface ChatMessage {
   /** the model's reasoning summary, streamed while it works */
   thinking?: string
   steps?: ToolStep[]
+  edits?: FileEdit[]
   error?: string
   usage?: Usage
   streaming?: boolean
@@ -72,5 +81,6 @@ export type ChatEvent =
   | ({ type: 'usage' } & Usage)
   | { type: 'tool_progress'; id: string; name: string; chars: number; path: string | null }
   | { type: 'files_changed'; paths: string[] }
+  | ({ type: 'file_edited' } & FileEdit)
   | { type: 'error'; message: string }
   | { type: 'done' }

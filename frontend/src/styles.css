@@ -304,6 +304,23 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
   padding: 0 8px; font-size: 11.5px; font-weight: 600; line-height: 1.65; transition: background 0.12s;
 }
 .cite:hover { background: var(--bg-active); }/* =====================================================================
+   Edit cards and diffs
+   ===================================================================== */
+.edit-card { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 12px; overflow: hidden; background: var(--bg-sunken); }
+.edit-head { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; cursor: pointer; text-align: left; font-size: 13.5px; }
+.edit-head:hover { background: var(--bg-hover); }
+.edit-title { font-weight: 650; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.edit-title button { background: none; border: none; padding: 0; color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.edit-summary { color: var(--muted); font-size: 12.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-n { color: var(--ok); font-size: 12.5px; font-weight: 650; }
+.del-n { color: var(--danger); font-size: 12.5px; font-weight: 650; }
+.diff { margin: 0; padding: 8px 0; font-family: var(--mono); font-size: 12px; line-height: 1.55; overflow: auto; max-height: 360px; border-top: 1px solid var(--border); background: var(--bg); }
+.diff div { padding: 0 12px; white-space: pre-wrap; word-break: break-word; }
+.diff .add { background: var(--ok-soft); }
+.diff .del { background: var(--danger-soft); }
+.diff .hunk { color: var(--muted); }
+
+/* =====================================================================
    Toasts
    ===================================================================== */
 .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 150; max-width: 400px; }

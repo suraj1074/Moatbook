@@ -24,10 +24,12 @@ interface Options {
   chats: ChatList
   /** the AI created or changed files (the sidebar should list them) */
   onFilesChanged: () => void
+  /** the AI edited a file; `open` says whether its tab should be added */
+  onFileEdited: (path: string, open: boolean) => void
 }
 
 /** Sending a message: the chat is saved, the reply is streamed into it, and the chat is saved again. */
-export function useChatSend({ stock, openFile, model, store, chats, onFilesChanged }: Options) {
+export function useChatSend({ stock, openFile, model, store, chats, onFilesChanged, onFileEdited }: Options) {
   /** A chat is created in the workspace when its first message is sent. */
   const createSavedChat = async (key: string, draft: string, title: string): Promise<string> => {
     try {
@@ -52,9 +54,12 @@ export function useChatSend({ stock, openFile, model, store, chats, onFilesChang
 
   /** Stream the reply into the assistant message, as it arrives. */
   const readReply = async (chatId: string, replyId: string, history: ChatMessage[], signal: AbortSignal) => {
+    let edits = 0
     for await (const ev of streamChat(request(history), signal)) {
       store.patchMessage(chatId, replyId, (m) => applyChatEvent(m, ev))
       if (ev.type === 'files_changed') onFilesChanged()
+      // The first edit of a reply (or a first-look report) gets a tab, without pulling you off the page you are reading.
+      if (ev.type === 'file_edited') onFileEdited(ev.path, edits++ === 0 || ev.path.includes('/research/first-look'))
     }
   }
 

@@ -38,6 +38,10 @@ export function applyChatEvent(m: ChatMessage, ev: ChatEvent): ChatMessage {
       }
     case 'tool_end':
       return { ...m, steps: steps.map((s) => (s.id === ev.id ? { ...s, status: ev.ok ? 'ok' : 'error', summary: ev.summary } : s)) }
+    case 'file_edited': {
+      const { type: _type, ...edit } = ev
+      return { ...m, edits: [...(m.edits ?? []), edit] }
+    }
     case 'usage':
       return { ...m, usage: { input: ev.input, output: ev.output, cache_read: ev.cache_read, cache_write: ev.cache_write, model: ev.model } }
     case 'error':

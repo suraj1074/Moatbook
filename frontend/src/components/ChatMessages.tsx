@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ChatMessage } from '../types'
 import { Steps, Thinking, WorkingBar } from './ChatParts'
+import { EditCard } from './EditCard'
 import { Markdown } from './Markdown'
 
 interface AssistantProps {
@@ -12,12 +13,13 @@ interface AssistantProps {
   onCite: (path: string, page?: number) => void
 }
 
-/** What the AI answered: its reasoning, the tools it used, and the answer. */
+/** What the AI answered: its reasoning, the tools it used, the files it changed, and the answer. */
 function AssistantMessage({ message: m, canContinue, onContinue, onCite }: AssistantProps) {
   return (
     <>
       {m.thinking && <Thinking text={m.thinking} live={!!m.streaming && !m.text} />}
       {m.steps && m.steps.length > 0 && <Steps steps={m.steps} onCite={onCite} />}
+      {m.edits && m.edits.map((e, k) => <EditCard key={k} edit={e} onOpen={onCite} />)}
       {m.streaming && <WorkingBar message={m} />}
       {m.text && <Markdown text={m.text} citations onCite={onCite} />}
       {m.error && (

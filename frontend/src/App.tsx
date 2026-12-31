@@ -25,9 +25,11 @@ export default function App() {
   const reportError = useCallback((message: string) => toast(message, 'error'), [toast])
   const { stocks, activeStock, setActiveStock, refresh } = useWorkspace(reportError)
   const { models, model, setModel, dataStatus } = useBackend()
-  const { tabs, doc, openFile, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
+  const { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
   const [sideCollapsed, setSideCollapsed] = useState(false)
   const [wide, setWide] = useState(false)
+  /** bumps when the AI changes a file, so the open document reloads */
+  const [reloadKey, setReloadKey] = useState(0)
   const chatPanel = useRef<ImperativePanelHandle>(null)
   const sidePanel = useRef<ImperativePanelHandle>(null)
 
@@ -94,12 +96,17 @@ export default function App() {
             onExpandSide={toggleSide}
             onCite={openFile}
             onFilesChanged={() => void refresh()}
+            onFileEdited={(path, open) => {
+              void refresh()
+              setReloadKey((k) => k + 1)
+              if (open) openInBackground(path)
+            }}
             hasFirstLook={hasFirstLookReport(stocks, activeStock)}
           />
         </Panel>
         <PanelResizeHandle className="handle" />
         <Panel defaultSize={38} minSize={20} order={3}>
-          <Viewer doc={doc} tabs={tabs} onActivate={showTab} onCloseTab={closeDocTab} onView={rememberView} onCite={openFile} wide={wide} onToggleWide={toggleWide} />
+          <Viewer doc={doc} tabs={tabs} onActivate={showTab} onCloseTab={closeDocTab} onView={rememberView} onCite={openFile} reloadKey={reloadKey} wide={wide} onToggleWide={toggleWide} />
         </Panel>
       </PanelGroup>
       <div className="toasts">

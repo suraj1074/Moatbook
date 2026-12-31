@@ -21,16 +21,18 @@ interface Props {
   onView: (path: string, patch: ViewState) => void
   /** open a cited file (and page) */
   onCite: (path: string, page?: number) => void
+  /** bumps when a file was changed by the app (e.g. an AI edit) so the open file reloads */
+  reloadKey: number
   /** the chat is hidden to give the document the whole width */
   wide: boolean
   onToggleWide: () => void
 }
 
-export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite, wide, onToggleWide }: Props) {
+export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite, reloadKey, wide, onToggleWide }: Props) {
   const kind = doc ? fileKind(doc.path) : null
   const isText = kind === 'markdown' || kind === 'text'
   const bodyRef = useRef<HTMLDivElement>(null)
-  const text = useTextDocument(doc, isText, bodyRef)
+  const text = useTextDocument(doc, isText, reloadKey, bodyRef)
 
   if (!doc) {
     return (

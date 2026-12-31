@@ -20,17 +20,18 @@ interface Props {
   onExpandSide: () => void
   onCite: (path: string, page?: number) => void
   onFilesChanged: () => void
+  onFileEdited: (path: string, open: boolean) => void
   hasFirstLook: boolean
 }
 
 const CONTINUE_TEXT = 'Continue exactly where you stopped. Do not repeat anything you already wrote.'
 
 export function ChatPanel({
-  stock, openFile, models, model, onModel, sideCollapsed, onExpandSide, onCite, onFilesChanged, hasFirstLook,
+  stock, openFile, models, model, onModel, sideCollapsed, onExpandSide, onCite, onFilesChanged, onFileEdited, hasFirstLook,
 }: Props) {
   const store = useChatStore()
   const chats = useChatList(stock, store)
-  const send = useChatSend({ stock, openFile, model, store, chats, onFilesChanged })
+  const send = useChatSend({ stock, openFile, model, store, chats, onFilesChanged, onFileEdited })
   const [input, setInput] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
 

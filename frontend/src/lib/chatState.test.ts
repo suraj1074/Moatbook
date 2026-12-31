@@ -47,11 +47,14 @@ describe('applyChatEvent', () => {
     expect(m.steps?.[0]).toMatchObject({ status: 'running', input: { path: 'stocks/TCS/thesis.md', content: '...' } })
   })
 
-  it('keeps the usage and the error it reports', () => {
+  it('keeps the edit the AI made, and the usage and error it reports', () => {
+    const edit = { path: 'stocks/TCS/thesis.md', summary: 'Updated', diff: '+x', additions: 1, deletions: 0, created: false }
     const m = apply([
+      { type: 'file_edited', ...edit },
       { type: 'usage', input: 10, output: 5, cache_read: 2, cache_write: 0, model: 'sonnet' },
       { type: 'error', message: 'cut off' },
     ])
+    expect(m.edits).toEqual([edit])
     expect(m.usage).toEqual({ input: 10, output: 5, cache_read: 2, cache_write: 0, model: 'sonnet' })
     expect(m.error).toBe('cut off')
   })
