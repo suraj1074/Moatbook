@@ -11,13 +11,13 @@ interface Loaded {
 }
 
 /**
- * The text of the open markdown or text file. It reloads when the window regains focus (an edit made elsewhere) and
- * puts a tab back at the scroll position where it was left.
+ * The text of the open markdown or text file. It reloads when `reloadKey` changes (the app edited a file) and when the
+ * window regains focus (an edit made elsewhere), and puts a tab back at the scroll position where it was left.
  *
  * What is shown always belongs to the open file: after switching files, `loading` is true until the new file's text
  * has arrived, so the old text is never shown (or scrolled) under the new file's name.
  */
-export function useTextDocument(doc: OpenDoc | null, isText: boolean, bodyRef: RefObject<HTMLDivElement>) {
+export function useTextDocument(doc: OpenDoc | null, isText: boolean, reloadKey: number, bodyRef: RefObject<HTMLDivElement>) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const path = doc?.path
   const openPath = useRef(path)
@@ -42,6 +42,11 @@ export function useTextDocument(doc: OpenDoc | null, isText: boolean, bodyRef: R
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    if (reloadKey > 0) void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey])
 
   useEffect(() => {
     window.addEventListener('focus', load)

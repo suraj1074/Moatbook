@@ -7,6 +7,60 @@ export interface TreeNode {
   children?: TreeNode[]
 }
 
+export interface ToolStep {
+  id: string
+  name: string
+  input: Record<string, unknown>
+  status: 'running' | 'ok' | 'error'
+  summary?: string
+  /** characters of the tool call received so far, while the model is still writing it */
+  chars?: number
+}
+
+export interface FileEdit {
+  path: string
+  summary: string
+  diff: string
+  additions: number
+  deletions: number
+  created: boolean
+}
+export interface ChatMeta {
+  id: string
+  title: string
+  created: string
+  updated: string
+  count: number
+}
+
+export interface Usage {
+  input: number
+  output: number
+  cache_read: number
+  cache_write: number
+  model: string
+}
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  /** the model's reasoning summary, streamed while it works */
+  thinking?: string
+  steps?: ToolStep[]
+  edits?: FileEdit[]
+  error?: string
+  usage?: Usage
+  streaming?: boolean
+  startedAt?: number
+  lastEventAt?: number
+}
+
+export interface ModelInfo {
+  key: string
+  label: string
+}
+
 export interface OpenDoc {
   path: string
   page?: number
@@ -18,3 +72,15 @@ export interface OpenDoc {
   /** PDF: how far into the page the reader was, as a fraction of the page height (0 = its top) */
   offset?: number
 }
+
+export type ChatEvent =
+  | { type: 'text_delta'; text: string }
+  | { type: 'thinking_delta'; text: string }
+  | { type: 'tool_start'; id: string; name: string; input: Record<string, unknown> }
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string }
+  | ({ type: 'usage' } & Usage)
+  | { type: 'tool_progress'; id: string; name: string; chars: number; path: string | null }
+  | { type: 'files_changed'; paths: string[] }
+  | ({ type: 'file_edited' } & FileEdit)
+  | { type: 'error'; message: string }
+  | { type: 'done' }

@@ -46,6 +46,16 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
     [commit, reportEvicted, onStock],
   )
 
+  /** add a file as a tab without taking the view away from what is being read */
+  const openInBackground = useCallback(
+    (path: string) => {
+      const res = openTab(tabsRef.current, path, { focus: false, nonce: ++counter.current })
+      commit(res.sets)
+      reportEvicted(res.evicted)
+    },
+    [commit, reportEvicted],
+  )
+
   const showTab = (path: string) => commit(activateTab(tabsRef.current, tabKey(path), path, ++counter.current, views.current[path]))
 
   const closeDocTab = (path: string) => {
@@ -60,5 +70,5 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
 
   const { tabs, active } = setOf(tabSets, activeStock)
   const doc = tabs.find((t) => t.path === active) ?? null
-  return { tabs, doc, openFile, showTab, closeDocTab, rememberView }
+  return { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView }
 }
