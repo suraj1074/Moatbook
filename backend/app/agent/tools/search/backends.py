@@ -1,5 +1,5 @@
 """The search backends on offer. To add one: write its module here, add one line below, then select it with
-MOATBOOK_SEARCH_BACKEND. The `search_in_file` tool, its description and the prompts stay as they are."""
+MOATBOOK_SEARCH_BACKEND. The `search_in_file` and `search_documents` tools, their descriptions and the prompts stay as they are."""
 from __future__ import annotations
 
 from collections.abc import Callable

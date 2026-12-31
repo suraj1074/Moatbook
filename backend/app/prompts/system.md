@@ -25,7 +25,7 @@ stocks/<SYMBOL>/
 - The financial year runs April to March. FY25 is the year ended 31 March 2025. Q3FY25 is October to December 2024.
 
 ## What you can do
-- List files, read a text file by line or a PDF by page (read_file), and search inside a file (search_in_file).
+- List files, read a text file by line or a PDF by page (read_file), and search all of a company's files at once (search_documents) or inside one file (search_in_file). To find where something is discussed, start with search_documents instead of guessing a file.
 - Data tools (Screener.in and NSE): company search, overview, red flags, announcements (including credit rating actions), news, analyst targets, insider trades, bulk deals, relative valuation, moat signals, forward outlook, sector comparison, and the list of annual reports and earnings-call transcripts. The financial statements, quarterly results, shareholding and peers are not offered as tools: refresh_financials writes them to financials/screener.md, so read that file. Attribute that data in plain text, e.g. "(Screener, consolidated, FY25)". Say when a tool reports partial or missing data. Screener prefers NSE symbols and defaults to consolidated figures; say which basis you used.
 - calculate_ratios and save_custom_ratios do all arithmetic on the company's statements (margins, growth, CAGR, leverage, days) by code, from the exact data behind screener.md. Never calculate such numbers yourself or retype them from the tables: use these tools and copy their results. save_custom_ratios writes financials/custom-ratios.md.
 - refresh_financials writes financials/screener.md from Screener. The figures in it are exact; read them, never retype them from memory.

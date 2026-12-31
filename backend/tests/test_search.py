@@ -95,3 +95,78 @@ def test_a_text_file_over_the_size_limit_is_refused_before_any_backend_runs(stoc
     (stock.root / "stocks/TCS/research/big.csv").write_text("x" * 1_200_000)
     with pytest.raises(ToolError, match="over the 1 MB limit"):
         search(stock, settings, "stocks/TCS/research/big.csv", "x")
+
+
+# ------------------------------------------------------------------ search_documents: one query over all of a company's files
+def search_all(ws, settings, query, **kwargs):
+    return ToolSession(ws, settings).run("search_documents", {"stock": "TCS", "query": query, **kwargs})
+
+
+@pytest.fixture
+def stock2(stock, make_pdf):
+    make_pdf(stock.root / "stocks/TCS/sources/concalls/call.pdf", ["opening remarks", "capex capex capex guidance", "questions"])
+    (stock.root / "stocks/TCS/research/capex-note.md").write_text("intro\nCapex looks heavy\n")
+    (stock.root / "stocks/TCS/.hidden.md").write_text("capex")
+    (stock.root / "stocks/TCS/sources/.downloads.json").write_text('{"capex": 1}')
+    (stock.root / "stocks/TCS/sources/data.xlsx").write_bytes(b"capex")
+    return stock
+
+
+def test_one_query_finds_the_matching_pages_and_lines_across_files_best_first(stock2, settings):
+    out = search_all(stock2, settings, "capex").splitlines()
+    assert out[0] == "'capex' matches in 2 of 6 file(s). Best files first:"
+    assert out[1] == "stocks/TCS/sources/concalls/call.pdf: 1 page(s) match of 3"
+    assert out[2].startswith("  p.2 (3x): ...capex capex capex guidance...")
+    assert out[3] == "stocks/TCS/research/capex-note.md: 1 line(s) match"
+    assert out[4] == "  L2: Capex looks heavy"
+    assert out[-1].startswith("Read the pages with read_file")
+
+
+def test_hidden_files_and_types_that_cannot_be_searched_are_left_out(stock2, settings):
+    assert "hidden" not in search_all(stock2, settings, "capex") and "xlsx" not in search_all(stock2, settings, "capex")
+
+
+def test_folder_narrows_the_search(stock2, settings):
+    out = search_all(stock2, settings, "capex", folder="research")
+    assert "'capex' matches in 1 of 2 file(s)" in out and "call.pdf" not in out
+
+
+def test_a_folder_outside_the_stock_or_that_is_not_a_folder_is_refused(stock2, settings):
+    for bad in ("../INFY", "research/capex-note.md", "nothing-here"):
+        with pytest.raises(ToolError):
+            search_all(stock2, settings, "capex", folder=bad)
+
+
+def test_no_match_unknown_stock_and_blank_query(stock2, settings):
+    assert search_all(stock2, settings, "zzzz") == "No match for 'zzzz' in 6 file(s)."
+    with pytest.raises(ToolError, match="no stock folder"):
+        ToolSession(stock2, settings).run("search_documents", {"stock": "NOPE", "query": "x"})
+    with pytest.raises(ToolError, match="query is empty"):
+        search_all(stock2, settings, " ")
+
+
+def test_max_hits_limits_what_is_shown_in_all(stock2, settings):
+    out = search_all(stock2, settings, "capex", max_hits=1)
+    assert "capex-note.md" not in out.split("more file(s)")[0] and "1 more file(s) match" in out
+
+
+def test_too_many_files_are_cut_with_a_note_and_a_file_that_fails_is_reported(stock2, settings):
+    settings.tool_max_search_files = 1
+    assert "Only the first 1 of 6 files were searched" in search_all(stock2, settings, "capex")
+    settings.tool_max_search_files = 40
+    (stock2.root / "stocks/TCS/sources/broken.pdf").write_bytes(b"not a pdf")
+    assert "broken.pdf could not be searched" in search_all(stock2, settings, "capex")
+
+
+def test_the_backend_chosen_in_settings_is_used_for_every_file(stock2, settings, monkeypatch):
+    asked = []
+    class Semantic:
+        def __init__(self, settings):
+            pass
+        def search(self, path, query, max_hits):
+            asked.append(path.name)
+            return SearchResult([Hit("p.1", "meaning")], matches=1, unit="page", searched=1)
+    monkeypatch.setitem(BACKENDS, "semantic", Semantic)
+    settings.search_backend = "semantic"
+    out = search_all(stock2, settings, "profitability")
+    assert sorted(asked) == ["a.pdf", "call.pdf", "capex-note.md", "n.md", "thesis.md", "tracking.md"] and "'profitability' matches in 6 of 6 file(s)" in out
