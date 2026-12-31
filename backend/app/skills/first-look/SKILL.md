@@ -10,7 +10,7 @@ and (5) propose the deep dives to run next, for the user to choose from. This is
 
 Everything you write goes to research/ or financials/. Do NOT touch thesis.md or tracking.md in this run: the user decides later whether to promote the work into them.
 
-A first look is a deep dive with limits. Load the skill "deep-dive" first and follow its method for reading, citing and writing notes; the steps below set the limits and the files a first look writes.
+A first look is a deep dive with limits. Load the skill "deep-dive" first and follow its method for reading, citing and writing notes; the steps below set the limits and the files a first look writes. Its peer steps do not apply here: a first look only proposes peers in research/peers.md. It makes no peer folder, downloads nothing for a peer and does not stop to ask first; the user confirms the peers before the first deep dive that uses them.
 
 Work through the steps in order. The user sees each tool call, so do not narrate. Do not ask questions unless the company cannot be identified. \
 If a data tool fails, note it under "Data gaps" and carry on; retry at most once.
@@ -23,6 +23,7 @@ Then read the file; never retype its numbers from memory.
 - get_forward_outlook, get_analyst_targets, compare_to_sector
 - get_recent_news (days 90) and get_company_announcements (days 90)
 - get_document_list
+Choose the peers to propose from the peer table in financials/screener.md, the overview and compare_to_sector, by the rules in the deep-dive skill (really comparable, at most 5, fewer is fine). Their symbols and names go in research/peers.md; do not call any tool on a peer.
 State the basis you use (consolidated unless the data says otherwise) and the data date.
 
 ## Step 2. Collect and skim the key documents into sources/
@@ -63,7 +64,7 @@ Sections, in this order. Do not repeat the financial tables; refer to financials
    - **What it does**: the products or services, who buys them, and why they buy.
    - **How it makes money**: the main revenue streams and, in words, what drives profit (volume, pricing, mix, a spread, a contract model, and so on).
    - **Industry**: what the industry is, what drives demand, how it is structured (fragmented, a few big players, regulated), and where this company sits (leader, challenger, niche).
-   - **Main competitors**: 3 to 5 names, from the peers in screener.md and the documents.
+   - **Main competitors**: up to 5 names, from the peers in screener.md and the documents. Keep them consistent with research/peers.md.
    - **The story so far**: a few lines on how the company got here and what management says it is trying to do next (strategy, expansion, capex).
    - **Scale in a few numbers**: at most 4 figures, such as latest revenue, profit, market cap, and employees or capacity if the documents give it. Segment mix as rough shares.
    Draw it from get_company_overview and the annual report, not from memory, and cite the source. If something is not in the data, leave it out instead of guessing.
@@ -82,12 +83,14 @@ Title "<SYMBOL> - Hypotheses". One table: ID | Hypothesis | Evidence so far | Wh
 Write 4 to 7 hypotheses with IDs H1, H2, and so on, status "Open". Each must be specific and falsifiable, decision-relevant, and tied to an observed pattern. \
 Add a line telling the user to update the status as deep dives progress.
 
-### d) research/deep-dives.md
+### d) research/peers.md
+Title "<SYMBOL> - Peers", then the line "Status: Proposed <YYYY-MM-DD>, not yet confirmed by the user. At most 5 peers; fewer is fine." and the table from the deep-dive skill (Peer | Name | Why it is comparable | Where it differs | Folder), with Folder "not made" for every row, then the "Left out" lines. If no company is truly comparable, write that instead of a table. Never mark a peer confirmed here.
+### e) research/deep-dives.md
 Title "<SYMBOL> - Proposed deep dives". These are the items you suggest the user should dig into, based on this first look. The user chooses which to run, one or several at a time. 5 to 8 items ordered by (impact on the investment decision) times (current uncertainty), grouped under P1, P2, P3. Each item is a checkbox line:
 - [ ] **DD1. <the question>** (tests H1, H3). Why it matters: ... Where to look: specific documents, sections and data tools. What a useful answer looks like: ...
 End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in the matching sources/ subfolder).
 
 ## Step 5. Reply
-End with a short reply of at most 16 lines. Start with the company in 3 to 4 plain lines (what it does, how it earns, the industry, the main competitors), then: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \
-Do not repeat the file contents. End with two things: ask which of the proposed deep dives to run (one or several at a time), and ask whether the user has seen something this first look missed, such as a hypothesis they read about somewhere, which you will add to hypotheses.md. \
+End with a short reply of at most 16 lines. Start with the company in 3 to 4 plain lines (what it does, how it earns, the industry, the main competitors), then: the screening view and why, the top 3 hypotheses, the top 3 deep dives, the peers proposed in research/peers.md (symbols only), any data gaps, and the paths of the files written. \
+Do not repeat the file contents. End with these: ask which of the proposed deep dives to run (one or several at a time); say that the peers are only proposed and the user can change them, since a deep dive that compares with peers asks to confirm them first; and ask whether the user has seen something this first look missed, such as a hypothesis they read about somewhere, which you will add to hypotheses.md. \
 Do not offer to write a thesis here. Only if the data looks sufficient to decide, add one line saying that once the user has decided on a position, you can draft the thesis and tracking (/reassess), which are revisited whenever something material changes to see whether the thesis still holds.

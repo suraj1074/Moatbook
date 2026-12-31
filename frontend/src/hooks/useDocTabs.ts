@@ -1,19 +1,23 @@
 import { useCallback, useRef, useState } from 'react'
-import { stockOf } from '../lib/paths'
-import { MAX_TABS, activateTab, closeTab, loadTabs, openTab, saveTabs, setOf, tabKey } from '../lib/tabs'
-import type { TabsByStock, ViewState } from '../lib/tabs'
+import { MAX_TABS, activateTab, closeTab, homeOf, loadTabs, openTab, saveTabs, setOf } from '../lib/tabs'
+import type { PeerMap, TabsByStock, ViewState } from '../lib/tabs'
 
 interface Options {
   /** the company whose tabs are shown */
   activeStock: string | null
-  /** opening a file makes its company the active one */
+  /** opening a file makes its company the active one (a peer's file keeps the company being researched) */
   onStock: (symbol: string) => void
+  /** the peers of each company: their files open with the company, not in a tab set of their own */
+  peers: PeerMap
   toast: (text: string) => void
 }
 
 /** The documents open for each company, which one is shown, and where the reader was in each. */
-export function useDocTabs({ activeStock, onStock, toast }: Options) {
+export function useDocTabs({ activeStock, onStock, peers, toast }: Options) {
   const counter = useRef(0)
+  // read when a file is opened, so opening does not change identity with every company switch
+  const where = useRef({ activeStock, peers })
+  where.current = { activeStock, peers }
   const [tabSets, setTabSets] = useState<TabsByStock>(loadTabs)
   const tabsRef = useRef(tabSets)
   /** where each open file was left (page and how far into it, zoom, scroll); a ref because it changes on every scroll */
@@ -37,11 +41,11 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
   const openFile = useCallback(
     (path: string, page?: number) => {
       if (page !== undefined) views.current[path] = { ...views.current[path], page, scroll: undefined, offset: undefined }
-      const res = openTab(tabsRef.current, path, { page, focus: true, nonce: ++counter.current, view: views.current[path] })
+      const key = homeOf(path, where.current.activeStock, where.current.peers)
+      const res = openTab(tabsRef.current, path, { page, focus: true, nonce: ++counter.current, view: views.current[path], key })
       commit(res.sets)
       reportEvicted(res.evicted)
-      const stock = stockOf(path)
-      if (stock) onStock(stock)
+      if (key) onStock(key)
     },
     [commit, reportEvicted, onStock],
   )
@@ -49,17 +53,19 @@ export function useDocTabs({ activeStock, onStock, toast }: Options) {
   /** add a file as a tab without taking the view away from what is being read */
   const openInBackground = useCallback(
     (path: string) => {
-      const res = openTab(tabsRef.current, path, { focus: false, nonce: ++counter.current })
+      const key = homeOf(path, where.current.activeStock, where.current.peers)
+      const res = openTab(tabsRef.current, path, { focus: false, nonce: ++counter.current, key })
       commit(res.sets)
       reportEvicted(res.evicted)
     },
     [commit, reportEvicted],
   )
 
-  const showTab = (path: string) => commit(activateTab(tabsRef.current, tabKey(path), path, ++counter.current, views.current[path]))
+  // the strip shows the active company's tabs, so a tab being shown or closed is in that set
+  const showTab = (path: string) => commit(activateTab(tabsRef.current, activeStock ?? '', path, ++counter.current, views.current[path]))
 
   const closeDocTab = (path: string) => {
-    commit(closeTab(tabsRef.current, tabKey(path), path, (p) => views.current[p], ++counter.current))
+    commit(closeTab(tabsRef.current, activeStock ?? '', path, (p) => views.current[p], ++counter.current))
     delete views.current[path]
   }
 

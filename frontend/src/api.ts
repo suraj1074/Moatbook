@@ -61,6 +61,9 @@ export const api = {
 
   rawUrl: (path: string) => `/api/files/raw?path=${encodeURIComponent(path)}`,
 
+  promoteStock: (symbol: string) =>
+    fetch(`/api/stocks/${encodeURIComponent(symbol)}/promote`, { method: 'POST' }).then((r) => json<{ symbol: string; path: string }>(r)),
+
   upload: (dir: string, files: File[]) => {
     const form = new FormData()
     form.append('dir', dir)

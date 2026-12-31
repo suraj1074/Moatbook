@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, File as FileIcon, FileSpreadsheet, FileText, Folder, FolderOpen, Upload } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, File as FileIcon, FileSpreadsheet, FileText, Folder, FolderOpen, Upload, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { TreeNode } from '../types'
 import { hasFiles, uploadTarget } from '../lib/upload'
@@ -47,9 +47,11 @@ interface Props {
   onUpload: (dir: string, files: File[]) => Promise<void>
   /** the upload button of a folder: ask the user to pick files for it */
   onPickUpload: (dir: string) => void
+  /** make a reference peer a company of its own */
+  onPromote: (symbol: string) => void
 }
 
-export function FileTree({ stocks, openPath, activeStock, onOpenFile, onSelectStock, onUpload, onPickUpload }: Props) {
+export function FileTree({ stocks, openPath, activeStock, onOpenFile, onSelectStock, onUpload, onPickUpload, onPromote }: Props) {
   const { expanded, toggle } = useExpanded()
   const [dropTarget, setDropTarget] = useState<string | null>(null)
 
@@ -88,7 +90,7 @@ export function FileTree({ stocks, openPath, activeStock, onOpenFile, onSelectSt
   const dirRow = (node: TreeNode, depth: number) => {
     const isOpen = expanded.has(node.path)
     const chevron = <span className="chev">{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
-    const classes = ['row', 'dir', node.is_stock && 'stock', node.is_stock && activeStock === node.name && 'active', dropTarget === node.path && 'drop']
+    const classes = ['row', 'dir', node.is_stock && 'stock', node.is_peer && 'peer', node.is_stock && activeStock === node.name && 'active', dropTarget === node.path && 'drop']
     return (
       <div key={node.path}>
         <div
@@ -105,6 +107,19 @@ export function FileTree({ stocks, openPath, activeStock, onOpenFile, onSelectSt
           {node.is_stock ? <Avatar symbol={node.name} /> : <>{chevron}{isOpen ? <FolderOpen size={15} /> : <Folder size={15} />}</>}
           <span className="name">{node.name}</span>
           {node.is_stock && chevron}
+          {node.is_peer && (
+            <button
+              className="icon-btn hover-only"
+              style={{ width: 24, height: 24 }}
+              title={`Make ${node.name} a company of its own (adds a thesis and tracking file)`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onPromote(node.name)
+              }}
+            >
+              <ArrowUpRight size={13} />
+            </button>
+          )}
           <button
             className="icon-btn hover-only"
             style={{ width: 24, height: 24 }}
@@ -118,10 +133,27 @@ export function FileTree({ stocks, openPath, activeStock, onOpenFile, onSelectSt
           </button>
         </div>
         {isOpen && node.children?.map((c) => nodeRow(c, node.is_stock ? 0 : depth + 1))}
+        {isOpen && node.peers && node.peers.length > 0 && peerGroup(node)}
       </div>
     )
   }
 
+  /** The peers of a company, in a group of their own so they do not crowd the list of companies. */
+  const peerGroup = (company: TreeNode) => {
+    const key = `${company.path}#peers`
+    const isOpen = expanded.has(key)
+    return (
+      <div key={key}>
+        <div className="row dir" onClick={() => toggle(key)} title={`Peers of ${company.name}, kept to compare against`}>
+          <span className="chev">{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
+          <Users size={15} />
+          <span className="name">Peers</span>
+          <span className="count">{company.peers?.length}</span>
+        </div>
+        {isOpen && company.peers?.map((p) => dirRow(p, 1))}
+      </div>
+    )
+  }
   const nodeRow = (node: TreeNode, depth: number) => (node.type === 'file' ? fileRow(node, depth) : dirRow(node, depth))
 
   return (

@@ -15,6 +15,7 @@ stocks/
     research/            the AI's rough-work folder: first look, hypotheses, deep-dive agenda and notes.
                          Anything the AI writes that is not thesis, tracking or custom ratios goes here.
 ```
+A peer the AI compares a company with (added after you confirm it) is a folder of the same shape under `stocks/`, with no thesis or tracking. The app shows it grouped under the company. A hidden `.peer-of.json` in it records which company it supports; promote it in the app to make it a company of its own.
 
 ## Adding documents
 

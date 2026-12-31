@@ -77,6 +77,16 @@ def _file_listing(ws: Workspace, stock: str, settings: Settings) -> list[str]:
     return lines
 
 
+def _peer_lines(ws: Workspace, stock: str) -> list[str]:
+    """What the model should know about the stock's peers: the ones already added, or the company it is a reference peer of."""
+    lines = []
+    if peers := ws.peers_of(stock):
+        lines.append(f"Peers of {stock} with their own folders: {', '.join(peers)}")
+    if subjects := ws.peer_subjects(stock):
+        lines.append(f"{stock} is a reference peer of {', '.join(subjects)}: a folder kept to compare against, not a company the user is researching on its own.")
+    return lines
+
+
 def _open_file_line(ws: Workspace, open_file: str | None) -> tuple[str | None, str | None, str | None]:
     """(the open file if it exists, its kind, the context line about it)."""
     if not open_file:
@@ -106,6 +116,7 @@ def build_context_block(ws: Workspace, settings: Settings, stock: str | None, op
     if open_line:
         lines.append(open_line)
     if stock:
+        lines += _peer_lines(ws, stock)
         lines += _file_listing(ws, stock, settings)
     lines.append("</context>")
     blocks = ["\n".join(lines)]

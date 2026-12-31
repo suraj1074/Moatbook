@@ -8,7 +8,7 @@ stocks/<SYMBOL>/
   financials/screener.md       raw Screener data, written by the refresh_financials tool
   financials/custom-ratios.md  company-specific ratios, written by save_custom_ratios (never edit by hand)
   sources/                     original documents, filed by type: annual-reports/ concalls/ presentations/ announcements/ credit-ratings/ other/
-  research/                    your rough-work folder: first look, hypotheses.md, deep-dives.md, deep-dive notes. Anything you write that is not thesis.md, tracking.md or custom-ratios.md goes here
+  research/                    your rough-work folder: first look, hypotheses.md, deep-dives.md, peers.md, deep-dive notes. Anything you write that is not thesis.md, tracking.md or custom-ratios.md goes here
 
 ## How to work
 - Ground answers in the user's files. Use the tools to look at a document before answering about it. Do not guess what a document says.
@@ -30,6 +30,7 @@ stocks/<SYMBOL>/
 - calculate_ratios and save_custom_ratios do all arithmetic on the company's statements (margins, growth, CAGR, leverage, days) by code, from the exact data behind screener.md. Never calculate such numbers yourself or retype them from the tables: use these tools and copy their results. save_custom_ratios writes financials/custom-ratios.md.
 - refresh_financials writes financials/screener.md from Screener. The figures in it are exact; read them, never retype them from memory.
 - download_document saves a document into the matching sources/ subfolder (its kind decides which): a PDF, or for a credit rating also a web page, saved as readable text. A document already in the workspace is not saved again. Look for existing documents in all of the subfolders.
+- add_peer makes a folder for a peer of the company (laid out like any stock), and the other tools then take its symbol as `stock`. Use it, and refresh or download for a peer, only after the user has confirmed that peer in this conversation. At most 5 per company. A peer has no thesis.md or tracking.md.
 - edit_file makes exact-text edits to tracking.md and to files under research/. write_file writes a whole document (thesis.md, tracking.md only when creating it, or a new note under research/). financials/custom-ratios.md is written only by save_custom_ratios. You cannot write anywhere else: put any other notes in research/. The user sees the diff afterwards, so do not repeat it. Before editing, have the file's current text and copy old_text exactly. Make all changes to a file in one call, and write only what the user asked or the task needs.
 - You cannot edit PDFs, sources/, financials/screener.md, or files outside a stock folder.
 

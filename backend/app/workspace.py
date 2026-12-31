@@ -7,6 +7,7 @@ no hidden files).
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import re
 import secrets
@@ -33,6 +34,10 @@ STOCK_SUBFOLDERS = ("financials", "sources", "research")
 #   other/             everything else, including files the user dropped without choosing a folder
 SOURCE_FOLDERS = ("annual-reports", "concalls", "presentations", "announcements", "credit-ratings", "other")
 DEFAULT_SOURCE_FOLDER = "other"
+# A peer is a stock folder like any other, so every tool works on it unchanged. A hidden marker file in the peer's folder
+# says which companies it was added for. "reference" is true for a folder made only to support another company's research:
+# the explorer groups it under that company. It turns false when the user promotes the peer to a stock of its own.
+PEER_MARKER = ".peer-of.json"
 FOLDER_ORDER = {"financials": 0, "sources": 1, "research": 2}
 PINNED_FILES = {"thesis.md": 0, "tracking.md": 1}
 
@@ -153,16 +158,36 @@ class Workspace:
         return None
 
     def tree(self) -> dict:
+        """The stocks with their files. A reference peer is listed under each company it supports (as `peers`) instead of at the top."""
         stocks_dir = self.root / "stocks"
-        stocks = []
+        nodes: dict[str, dict] = {}
         if stocks_dir.is_dir():
             for d in sorted(stocks_dir.iterdir(), key=lambda p: p.name.lower()):
                 if d.is_dir() and not d.name.startswith("."):
                     node = self._node(d, stock_root=True)
                     if node:
                         node["is_stock"] = True
-                        stocks.append(node)
-        return {"stocks": stocks}
+                        nodes[d.name] = node
+        grouped: dict[str, list[dict]] = {}
+        linked: dict[str, list[str]] = {}
+        top: list[dict] = []
+        for symbol, node in nodes.items():
+            info = self._peer_info(symbol)
+            homes = [s for s in (info or {}).get("subjects", []) if s in nodes and s != symbol]
+            for subject in homes:
+                linked.setdefault(subject, []).append(symbol)
+            if info and info.get("reference") and homes:
+                node["is_peer"] = True
+                for subject in homes:
+                    grouped.setdefault(subject, []).append(node)
+            else:
+                top.append(node)
+        for node in top:
+            if node["name"] in grouped:
+                node["peers"] = grouped[node["name"]]
+            if node["name"] in linked:
+                node["peer_symbols"] = linked[node["name"]]   # every peer, also those that are companies of their own
+        return {"stocks": top}
 
     def list_dir(self, rel: str = "") -> list[dict]:
         d = self.resolve(rel)
@@ -180,26 +205,113 @@ class Workspace:
         return out
 
     # ----- stocks -----
-    def create_stock(self, symbol: str, name: str | None = None) -> str:
-        symbol = (symbol or "").strip().upper()
-        if not SYMBOL_RE.match(symbol):
-            raise WorkspaceError("Use the NSE symbol: letters, digits, & . _ - (max 30 characters)")
+    def _make_folders(self, symbol: str) -> Path:
         stock_dir = self.root / "stocks" / symbol
-        if stock_dir.exists():
-            raise WorkspaceError(f"{symbol} already exists", 409)
         stock_dir.mkdir(parents=True)
         for sub in STOCK_SUBFOLDERS:
             (stock_dir / sub).mkdir()
         for sub in SOURCE_FOLDERS:
             (stock_dir / "sources" / sub).mkdir()
+        return stock_dir
+
+    def _write_core_documents(self, symbol: str, name: str | None) -> None:
+        """thesis.md and tracking.md from their templates, for whichever of the two does not exist yet."""
+        stock_dir = self.root / "stocks" / symbol
         today = dt.date.today().isoformat()
         clean_name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", name or "")).strip()
         company = f"Company: {clean_name}\n\n" if clean_name else ""
-        (stock_dir / "thesis.md").write_text(
-            load_template("thesis.md").format(symbol=symbol, today=today, company=company), encoding="utf-8"
-        )
-        (stock_dir / "tracking.md").write_text(load_template("tracking.md").format(symbol=symbol, today=today), encoding="utf-8")
+        if not (stock_dir / "thesis.md").exists():
+            (stock_dir / "thesis.md").write_text(
+                load_template("thesis.md").format(symbol=symbol, today=today, company=company), encoding="utf-8"
+            )
+        if not (stock_dir / "tracking.md").exists():
+            (stock_dir / "tracking.md").write_text(load_template("tracking.md").format(symbol=symbol, today=today), encoding="utf-8")
+
+    def create_stock(self, symbol: str, name: str | None = None) -> str:
+        symbol = (symbol or "").strip().upper()
+        if not SYMBOL_RE.match(symbol):
+            raise WorkspaceError("Use the NSE symbol: letters, digits, & . _ - (max 30 characters)")
+        if (self.root / "stocks" / symbol).exists():
+            info = self._peer_info(symbol)
+            if info and info.get("reference"):   # adding a company that is only a reference peer makes it a stock of its own
+                self.promote_peer(symbol)
+                return symbol
+            raise WorkspaceError(f"{symbol} already exists", 409)
+        self._make_folders(symbol)
+        self._write_core_documents(symbol, name)
         return symbol
+
+    # ----- peers -----
+    def _peer_info(self, symbol: str) -> dict | None:
+        """The contents of a stock's peer marker, or None when it has none (or an unreadable one)."""
+        try:
+            data = json.loads((self.root / "stocks" / symbol / PEER_MARKER).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict) or not isinstance(data.get("subjects"), list):
+            return None
+        return data
+
+    def peers_of(self, subject: str) -> list[str]:
+        """The peers added for a company, by symbol."""
+        stocks_dir = self.root / "stocks"
+        if not stocks_dir.is_dir():
+            return []
+        found = []
+        for d in sorted(stocks_dir.iterdir(), key=lambda p: p.name):
+            if d.is_dir() and not d.name.startswith("."):
+                info = self._peer_info(d.name)
+                if info and subject in info["subjects"] and d.name != subject:
+                    found.append(d.name)
+        return found
+
+    def peer_subjects(self, symbol: str) -> list[str]:
+        """The companies a reference peer supports (empty for an ordinary stock)."""
+        info = self._peer_info(symbol)
+        return list(info["subjects"]) if info and info.get("reference") else []
+
+    def add_peer(self, subject: str, peer: str, name: str | None = None, max_peers: int = 5) -> tuple[str, bool]:
+        """Link `peer` to `subject`, making a reference folder for it if it has none. Returns (peer symbol, folder was created).
+
+        A company that already has a folder is only linked, and stays where it is in the explorer.
+        """
+        subject = (subject or "").strip().upper()
+        peer = (peer or "").strip().upper()
+        if self.valid_stock(subject) is None:
+            raise WorkspaceError(f"There is no stock folder '{subject}'.", 404)
+        if not SYMBOL_RE.fullmatch(peer):
+            raise WorkspaceError("Use the NSE symbol: letters, digits, & . _ - (max 30 characters)")
+        if peer == subject:
+            raise WorkspaceError(f"{subject} cannot be its own peer.")
+        if self.peer_subjects(subject):
+            raise WorkspaceError(f"{subject} is a reference peer. Peers are added to the company being researched; add {subject} as a company first.", 409)
+        current = self.peers_of(subject)
+        if peer in current:
+            return peer, False
+        if len(current) >= max_peers:
+            raise WorkspaceError(f"{subject} already has {len(current)} peers ({', '.join(current)}), the most the app allows.", 409)
+        created = not (self.root / "stocks" / peer).exists()
+        if created:
+            self._make_folders(peer)
+            info = {"subjects": [subject], "reference": True}
+        else:
+            info = self._peer_info(peer) or {"subjects": [], "reference": False}
+            info["subjects"] = [*info["subjects"], subject]
+        clean_name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", name or "")).strip()[:120]
+        if clean_name and not info.get("name"):
+            info["name"] = clean_name
+        write_atomic(self.root / "stocks" / peer / PEER_MARKER, json.dumps(info))
+        return peer, created
+
+    def promote_peer(self, symbol: str) -> None:
+        """Make a reference peer a stock of its own: it leaves the group in the explorer and gets a thesis and tracking file."""
+        symbol = (symbol or "").strip().upper()
+        info = self._peer_info(symbol)
+        if self.valid_stock(symbol) is None or not info or not info.get("reference"):
+            raise WorkspaceError(f"{symbol} is not a reference peer.", 409)
+        info["reference"] = False
+        write_atomic(self.root / "stocks" / symbol / PEER_MARKER, json.dumps(info))
+        self._write_core_documents(symbol, info.get("name"))
 
     # ----- reading -----
     def read_text(self, rel: str, max_bytes: int = 2_000_000) -> tuple[str, bool]:

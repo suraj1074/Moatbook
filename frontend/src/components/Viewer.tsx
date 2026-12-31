@@ -32,11 +32,13 @@ interface Props {
   onAddQuestion: (chip: Omit<Chip, 'id'>) => void
   onRemoveQuestion: (id: string) => void
   onSendQuestions: () => void
+  /** the company being researched, for labelling a peer's tabs */
+  home?: string | null
 }
 
 export function Viewer({
   doc, tabs, onActivate, onCloseTab, onView, reloadKey, wide, onToggleWide, onCite,
-  questions, onAddQuestion, onRemoveQuestion, onSendQuestions,
+  questions, onAddQuestion, onRemoveQuestion, onSendQuestions, home,
 }: Props) {
   const kind = doc ? fileKind(doc.path) : null
   const isText = kind === 'markdown' || kind === 'text'
@@ -75,7 +77,7 @@ export function Viewer({
   const name = doc.path.split('/').pop()
   return (
     <div className={`viewer ${wide ? 'wide' : ''}`} ref={wrapRef}>
-      <TabStrip tabs={tabs} active={doc.path} onActivate={onActivate} onClose={onCloseTab} />
+      <TabStrip tabs={tabs} active={doc.path} onActivate={onActivate} onClose={onCloseTab} home={home} />
       <DocHeader
         path={doc.path}
         canReload={isText}

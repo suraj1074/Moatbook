@@ -1,4 +1,4 @@
-import type { OpenDoc } from '../types'
+import type { OpenDoc, TreeNode } from '../types'
 import { stockOf } from './paths'
 
 export const MAX_TABS = 8
@@ -21,6 +21,25 @@ export interface ViewState {
 }
 
 export const tabKey = (path: string): string => stockOf(path) ?? ''
+/** For each company, the symbols of its peers. */
+export type PeerMap = Record<string, string[]>
+/** The peers of each company, from the tree. */
+export function peerMap(stocks: TreeNode[]): PeerMap {
+  const out: PeerMap = {}
+  for (const s of stocks) {
+    const symbols = s.peer_symbols ?? s.peers?.map((p) => p.name) ?? []
+    if (symbols.length) out[s.name] = symbols
+  }
+  return out
+}
+/**
+ * The tab set a file opens in. A peer's file opens with the company being researched, so the chat stays where it is and
+ * the peer's page sits beside it; any other file opens with its own company.
+ */
+export function homeOf(path: string, active: string | null, peers: PeerMap): string {
+  const stock = stockOf(path)
+  return stock && active && stock !== active && peers[active]?.includes(stock) ? active : tabKey(path)
+}
 const EMPTY: TabSet = { tabs: [], active: null }
 export const setOf = (sets: TabsByStock, key: string | null): TabSet => sets[key ?? ''] ?? EMPTY
 
@@ -51,9 +70,9 @@ export interface OpenResult {
 export function openTab(
   sets: TabsByStock,
   path: string,
-  o: { page?: number; focus: boolean; nonce: number; view?: ViewState },
+  o: { page?: number; focus: boolean; nonce: number; view?: ViewState; key?: string },
 ): OpenResult {
-  const key = tabKey(path)
+  const key = o.key ?? tabKey(path)
   const set = setOf(sets, key)
   const existing = set.tabs.find((t) => t.path === path)
   let next: TabSet
@@ -97,8 +116,8 @@ export function closeTab(sets: TabsByStock, key: string, path: string, view?: (p
   return { ...sets, [key]: { tabs, active } }
 }
 
-/** Names for the tab strip: the file name, plus its folder when two open tabs share a name. */
-export function tabLabels(tabs: OpenDoc[]): Record<string, string> {
+/** Names for the tab strip: the file name, plus its folder when two open tabs share a name, and the peer's symbol for a peer's file. */
+export function tabLabels(tabs: OpenDoc[], home?: string | null): Record<string, string> {
   const nameOf = (p: string) => p.split('/').pop() ?? p
   const counts: Record<string, number> = {}
   tabs.forEach((t) => (counts[nameOf(t.path)] = (counts[nameOf(t.path)] ?? 0) + 1))
@@ -106,7 +125,9 @@ export function tabLabels(tabs: OpenDoc[]): Record<string, string> {
   for (const t of tabs) {
     const parts = t.path.split('/')
     const name = nameOf(t.path)
-    out[t.path] = counts[name] > 1 && parts.length > 1 ? `${name} · ${parts[parts.length - 2]}` : name
+    const label = counts[name] > 1 && parts.length > 1 ? `${name} · ${parts[parts.length - 2]}` : name
+    const stock = stockOf(t.path)
+    out[t.path] = home && stock && stock !== home ? `${stock} · ${label}` : label
   }
   return out
 }
@@ -126,7 +147,7 @@ export function loadTabs(): TabsByStock {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, { paths?: unknown; active?: unknown }>
     const out: TabsByStock = {}
     for (const [k, v] of Object.entries(raw)) {
-      const paths = Array.isArray(v.paths) ? v.paths.filter((p): p is string => typeof p === 'string' && tabKey(p) === k) : []
+      const paths = Array.isArray(v.paths) ? v.paths.filter((p): p is string => typeof p === 'string' && (tabKey(p) === k || (k !== '' && tabKey(p) !== ''))) : []
       const unique = [...new Set(paths)].slice(0, MAX_TABS)
       if (!unique.length) continue
       out[k] = {

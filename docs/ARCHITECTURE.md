@@ -83,6 +83,7 @@ Every tool the model can call is a small class (`Tool` in `base.py`): a `name`, 
 | `edit.py` | `edit_file` and `write_file`, with the rules for which files the AI may write, the exact-text edit logic and the diff |
 | `financials.py` | `refresh_financials` |
 | `documents.py` | `download_document` |
+| `peers.py` | `add_peer`: makes a reference folder for a peer (after checking the symbol with the data service) and links it to the company. The cap (`peers_max`, 5) is enforced by `Workspace.add_peer`. Whether the user confirmed the peer first is a rule in the prompt and skills |
 | `skill.py` | `load_skill` |
 | `screener.py` | The data service's tools, passed through. `SCREENER_TOOLS` is the allow-list (17); four of them, whose data is already in `screener.md`, are not offered to the model |
 
@@ -96,7 +97,7 @@ The agent only talks to the `LLM` interface in `base.py`, which defines the neut
 |---|---|
 | `prompts/system.md` | Always loaded: role, how to work, citation format, Indian market conventions, tools, and the approval rule for the core documents. |
 | `skills/first-look/SKILL.md` | The `/first-look` procedure. |
-| `skills/deep-dive/SKILL.md` | The `/deep-dive` procedure: investigate one question, write a research note, update the hypotheses. Never touches `thesis.md` or `tracking.md`. |
+| `skills/deep-dive/SKILL.md` | The `/deep-dive` procedure: investigate one question (with peers where a comparison helps, after the user confirms them), write a research note, update the hypotheses. Never touches `thesis.md` or `tracking.md`. |
 | `skills/reassess/SKILL.md` | The `/reassess` procedure: the only way `thesis.md` (written whole) and `tracking.md` (edited row by row) are changed, after the user approves. |
 | `skills/reassess/formats.md` | Bundled with `reassess`: the formats of `thesis.md` and `tracking.md`. |
 
@@ -148,7 +149,9 @@ workspace/
                               .screener.json (hidden: the raw data behind screener.md, for code)
     sources/<type>/           originals: annual-reports, concalls, presentations, announcements, credit-ratings, other
                               (and .downloads.json, hidden: what was downloaded)
-    research/                 first-look-<date>.md, hypotheses.md, deep-dives.md
+    research/                 first-look-<date>.md, hypotheses.md, deep-dives.md, peers.md
+    .peer-of.json             (only in a peer's folder; hidden) the companies it was added for, and whether it is a
+                              reference folder (grouped under them in the explorer) or a stock of its own
 ```
 
 ## What the code enforces and what the prompt asks
@@ -161,6 +164,7 @@ workspace/
 | Download host allow-list, HTTPS, public IPs, size limits | Citation format |
 | Loopback-only server, Host and Origin checks | `thesis.md` is written whole and `tracking.md` edited row by row; the `reassess` skill is loaded first |
 | Skills are read only from the app's `skills/` folder | Which skill fits a task |
+| A company has at most 5 peers; a peer symbol must be known to the data service | Which peers are comparable, and asking the user to confirm them before anything is made or downloaded |
 
 Keep this split in mind when adding a feature: if a mistake would lose data, enforce it in code.
 

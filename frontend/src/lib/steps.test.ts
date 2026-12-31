@@ -41,3 +41,10 @@ describe('describeStep', () => {
     expect(describeStep(step('get_recent_news', { symbol: 'TCS' })).label).toBe('Fetched recent news · TCS')
   })
 })
+
+describe('describeStep for add_peer', () => {
+  it('names the peer being added', () => {
+    expect(describeStep(step('add_peer', { stock: 'POLYCAB', peer: 'kei' })).label).toBe('Added peer KEI')
+    expect(describeStep(step('add_peer', { peer: 'KEI' }, { status: 'running' })).label).toBe('Adding peer KEI…')
+  })
+})

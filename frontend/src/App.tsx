@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { api } from './api'
 import { AddCompanyDialog } from './components/AddCompanyDialog'
@@ -14,13 +14,14 @@ import { useQuestionBatch } from './hooks/useQuestionBatch'
 import { useToasts } from './hooks/useToasts'
 import { forgetPdf } from './hooks/usePdfDocument'
 import { useWorkspace } from './hooks/useWorkspace'
+import { peerMap } from './lib/tabs'
 import type { TreeNode } from './types'
 
 
 /** Does the company already have a first-look report? Then the chat does not offer to run one. */
 function hasFirstLookReport(stocks: TreeNode[], stock: string | null): boolean {
   const walk = (n: TreeNode): boolean => (n.type === 'file' ? n.name.startsWith('first-look') : (n.children ?? []).some(walk))
-  const node = stocks.find((s) => s.name === stock)
+  const node = stocks.flatMap((s) => [s, ...(s.peers ?? [])]).find((s) => s.name === stock)
   return node ? walk(node) : false
 }
 
@@ -30,7 +31,8 @@ export default function App() {
   const { stocks, activeStock, setActiveStock, refresh } = useWorkspace(reportError)
   const { models, model, setModel, dataStatus } = useBackend()
   const [reloadKey, setReloadKey] = useState(0)
-  const { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
+  const peers = useMemo(() => peerMap(stocks), [stocks])
+  const { tabs, doc, openFile, openInBackground, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, peers, toast })
   const { sidePanel, chatPanel, sideCollapsed, setSideCollapsed, wide, setWide, toggleSide, toggleWide, showChat } = usePanels(doc !== null)
   const questions = useQuestionBatch(activeStock, showChat)
 
@@ -54,6 +56,15 @@ export default function App() {
     }
   }
 
+  const promote = async (symbol: string) => {
+    try {
+      await api.promoteStock(symbol)
+      await refresh()
+      toast(`${symbol} is now a company of its own`)
+    } catch (e) {
+      toast(`Could not promote ${symbol}: ${(e as Error).message}`, 'error')
+    }
+  }
   return (
     <div className="app">
       <PanelGroup direction="horizontal" autoSaveId="stock-layout-v1">
@@ -67,6 +78,7 @@ export default function App() {
             onRefresh={() => void refresh()}
             onAddCompany={addCompany.open}
             onUpload={upload}
+            onPromote={(symbol) => void promote(symbol)}
             dataStatus={dataStatus}
             onCollapse={toggleSide}
           />
@@ -103,6 +115,7 @@ export default function App() {
           <Viewer
             doc={doc}
             tabs={tabs}
+            home={activeStock}
             onActivate={showTab}
             onCloseTab={closeDocTab}
             onView={rememberView}

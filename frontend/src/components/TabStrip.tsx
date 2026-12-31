@@ -8,11 +8,13 @@ interface Props {
   active: string
   onActivate: (path: string) => void
   onClose: (path: string) => void
+  /** the company these tabs belong to: a file of another company (a peer) is labelled with its symbol */
+  home?: string | null
 }
 
 /** The open documents of a company, one tab each. A middle click closes a tab. */
-export function TabStrip({ tabs, active, onActivate, onClose }: Props) {
-  const labels = tabLabels(tabs)
+export function TabStrip({ tabs, active, onActivate, onClose, home }: Props) {
+  const labels = tabLabels(tabs, home)
   return (
     <div className="tabs" role="tablist">
       {tabs.map((t) => {
