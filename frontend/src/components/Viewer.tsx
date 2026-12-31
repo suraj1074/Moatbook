@@ -61,7 +61,7 @@ export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite }: Pr
         </div>
       )}
       {isText && (
-        <div className="doc-body" ref={bodyRef} onScroll={(e) => onView(doc.path, { scroll: e.currentTarget.scrollTop })}>
+        <div className="doc-body" ref={bodyRef} onScroll={(e) => text.ready && onView(doc.path, { scroll: e.currentTarget.scrollTop })}>
           <div className="doc-inner">
             {text.loading && <div className="muted pad">Loading…</div>}
             {text.error && <div className="error-box">{text.error}</div>}
