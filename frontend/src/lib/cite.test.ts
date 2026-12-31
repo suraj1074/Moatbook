@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { linkCitations, parseCite } from './cite'
+
+describe('linkCitations', () => {
+  it('links a PDF page citation', () => {
+    const out = linkCitations('NIM fell [stocks/HDFCBANK/filings/AR-2025.pdf p.45] last year.')
+    expect(out).toContain('[AR-2025.pdf p.45](cite:open?path=stocks%2FHDFCBANK%2Ffilings%2FAR-2025.pdf&page=45)')
+    expect(out.endsWith('last year.')).toBe(true)
+  })
+
+  it('links a markdown line citation without a page', () => {
+    const out = linkCitations('See [stocks/TCS/thesis.md L10-14].')
+    expect(out).toContain('[thesis.md L10-14](cite:open?path=stocks%2FTCS%2Fthesis.md)')
+  })
+
+  it('handles page lists and file names with spaces', () => {
+    const out = linkCitations('[stocks/TCS/calls/Q3 call.pdf pp.4,7]')
+    expect(out).toContain('page=4')
+    expect(out).toContain('page=7')
+    expect(out).toContain('Q3 call.pdf p.4')
+  })
+
+  it('links the exact forms found in generated files', () => {
+    const one = linkCitations('x [stocks/RRKABEL/calls/RRKABEL-concall-Q2FY27.pdf p.5] y')
+    expect(one).toBe('x [RRKABEL-concall-Q2FY27.pdf p.5](cite:open?path=stocks%2FRRKABEL%2Fcalls%2FRRKABEL-concall-Q2FY27.pdf&page=5) y')
+    expect(parseCite(/\((cite:[^)]+)\)/.exec(one)![1])).toEqual({ path: 'stocks/RRKABEL/calls/RRKABEL-concall-Q2FY27.pdf', page: 5 })
+  })
+
+  it('gives each page of a list its own pill', () => {
+    const out = linkCitations('[stocks/TIINDIA/calls/TIINDIA-concall-Q2FY27.pdf p.5,9]')
+    expect(out).toContain('[TIINDIA-concall-Q2FY27.pdf p.5](cite:open?path=stocks%2FTIINDIA%2Fcalls%2FTIINDIA-concall-Q2FY27.pdf&page=5) [9](cite:open?')
+    expect(out).toContain('&page=9)')
+  })
+
+  it('handles ranges with spaces after commas', () => {
+    const out = linkCitations('[stocks/TIINDIA/filings/TIINDIA-AR-FY26.pdf p.42-43, 163-164, 224-225, 227-228, 230]')
+    const pages = [...out.matchAll(/page=(\d+)/g)].map((m) => Number(m[1]))
+    expect(pages).toEqual([42, 163, 224, 227, 230])
+    expect(out).toContain('[TIINDIA-AR-FY26.pdf p.42-43]')
+    expect(out).toContain('[163-164]')
+    expect(out).toContain('[230]')
+  })
+
+  it('links several citations in one table row', () => {
+    const row = '| Growth | OK | a [stocks/A/calls/x.pdf p.3] b [stocks/A/filings/y.pdf p.9,12] |'
+    expect([...linkCitations(row).matchAll(/\]\(cite:/g)].length).toBe(3)
+  })
+
+  it('links a bare path and leaves ordinary brackets alone', () => {
+    expect(linkCitations('[stocks/TCS/risks.md]')).toContain('[risks.md](cite:')
+    expect(linkCitations('see [1] and [note]')).toBe('see [1] and [note]')
+  })
+
+  it('round-trips through parseCite', () => {
+    const href = /\((cite:[^)]+)\)/.exec(linkCitations('[stocks/A B/x.pdf p.3]'))![1]
+    expect(parseCite(href)).toEqual({ path: 'stocks/A B/x.pdf', page: 3 })
+    expect(parseCite('https://example.com')).toBeNull()
+  })
+})
