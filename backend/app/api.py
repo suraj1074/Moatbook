@@ -101,6 +101,13 @@ def create_stock(body: CreateStock, request: Request) -> dict:
     return {"symbol": symbol, "path": f"stocks/{symbol}", "thesis": f"stocks/{symbol}/thesis.md"}
 
 
+@router.post("/stocks/{symbol}/promote")
+def promote_peer(symbol: str, request: Request) -> dict:
+    """Make a reference peer a stock of its own (it leaves its group in the explorer and gets a thesis and tracking file)."""
+    _ws(request).promote_peer(symbol)
+    return {"symbol": symbol.upper(), "path": f"stocks/{symbol.upper()}"}
+
+
 @router.get("/files/text")
 def read_text(path: str, request: Request) -> dict:
     content, truncated = _ws(request).read_text(path)

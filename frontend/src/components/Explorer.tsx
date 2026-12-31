@@ -13,6 +13,7 @@ interface Props {
   /** without it, the Add company button is not shown */
   onAddCompany?: () => void
   onUpload: (dir: string, files: File[]) => Promise<void>
+  onPromote: (symbol: string) => void
   dataStatus: string
   onCollapse: () => void
 }

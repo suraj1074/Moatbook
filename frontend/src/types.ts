@@ -4,6 +4,12 @@ export interface TreeNode {
   type: 'dir' | 'file'
   size?: number
   is_stock?: boolean
+  /** a folder kept only to compare against another company; it is listed under that company */
+  is_peer?: boolean
+  /** on a company: its reference peers */
+  peers?: TreeNode[]
+  /** on a company: the symbols of all its peers, including those listed as companies of their own */
+  peer_symbols?: string[]
   children?: TreeNode[]
 }
 

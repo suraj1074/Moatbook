@@ -122,3 +122,29 @@ describe('tabLabels', () => {
     })
   })
 })
+
+describe('a peer file', () => {
+  const peers = { POLY: ['KEI'] }
+  it('opens with the company being researched', async () => {
+    const { homeOf } = await import('./tabs')
+    expect(homeOf(f(1, 'KEI'), 'POLY', peers)).toBe('POLY')
+    expect(homeOf(f(1, 'POLY'), 'POLY', peers)).toBe('POLY')
+    expect(homeOf(f(1, 'KEI'), 'KEI', peers)).toBe('KEI')        // reading the peer itself
+    expect(homeOf(f(1, 'TCS'), 'POLY', peers)).toBe('TCS')        // not a peer: its own company
+    expect(homeOf(f(1, 'KEI'), null, peers)).toBe('KEI')
+  })
+  it('sits in the company tab set and is labelled with the peer symbol', () => {
+    const { sets } = openTab({}, f(1, 'KEI'), { focus: true, nonce: 1, key: 'POLY' })
+    expect(setOf(sets, 'POLY').tabs.map((t) => t.path)).toEqual([f(1, 'KEI')])
+    expect(setOf(sets, 'KEI').tabs).toHaveLength(0)
+    expect(tabLabels(setOf(sets, 'POLY').tabs, 'POLY')[f(1, 'KEI')]).toBe('KEI · doc1.pdf')
+    expect(tabLabels([{ path: f(1, 'POLY'), nonce: 1 }], 'POLY')[f(1, 'POLY')]).toBe('doc1.pdf')
+  })
+  it('is found from the tree, also when the peer is a company of its own', async () => {
+    const { peerMap } = await import('./tabs')
+    const node = (name: string, extra = {}) => ({ name, path: `stocks/${name}`, type: 'dir' as const, is_stock: true, ...extra })
+    expect(peerMap([node('POLY', { peers: [node('KEI')] }), node('HAV', { peers: [node('KEI')], peer_symbols: ['KEI', 'TCS'] }), node('TCS')])).toEqual({
+      POLY: ['KEI'], HAV: ['KEI', 'TCS'],
+    })
+  })
+})

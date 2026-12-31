@@ -146,6 +146,7 @@ class Settings(BaseSettings):
     screener_annual_years: int = 10         # years of annual statements written to screener.md
     company_search_cache_size: int = 200    # recent company searches kept, so typing does not repeat calls
     company_search_max_results: int = 8
+    peers_max: int = 5                      # most peers added to one company (a cap, not a target: fewer is fine)
 
     @field_validator("timezone")
     @classmethod

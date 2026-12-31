@@ -52,6 +52,8 @@ export function describeStep(s: ToolStep): StepLabel {
       }
     case 'save_custom_ratios':
       return { label: outcome(s, 'Calculating custom ratios…', 'Custom ratios failed', 'Wrote custom ratios'), path: stockFile('financials/custom-ratios.md') }
+    case 'add_peer':
+      return { label: outcome(s, `Adding peer ${String(i.peer ?? '')}…`, `Could not add peer ${String(i.peer ?? '')}`, `Added peer ${String(i.peer ?? '').toUpperCase()}`) }
     case 'load_skill':
       return { label: `Loaded skill · ${String(i.name ?? '')}` }
     case 'write_file':
