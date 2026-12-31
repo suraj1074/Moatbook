@@ -89,25 +89,24 @@ def _bundled_files(folder: Path) -> tuple[str, ...]:
     return tuple(sorted(p.name for p in folder.iterdir() if p.is_file() and not p.is_symlink() and p.name != SKILL_FILE and not p.name.startswith(".")))
 
 
-def read_bundled_file(skill: Skill, file: str, directory: Path | None = None) -> str:
+def read_bundled_file(skill: Skill, file: str) -> str:
     """The text of a file bundled with the skill. Only names listed in skill.files are readable, so no path can escape the folder."""
     if file not in skill.files:
         raise KeyError(file)
-    return ((directory or SKILLS_DIR) / skill.name / file).read_text(encoding="utf-8")
+    return (SKILLS_DIR / skill.name / file).read_text(encoding="utf-8")
 
 
-def model_skills(directory: Path | None = None) -> dict[str, Skill]:
+def model_skills() -> dict[str, Skill]:
     """The skills the model may load with load_skill (not marked disable-model-invocation)."""
-    return {name: s for name, s in load_skills(directory).items() if s.model_invocable}
+    return {name: s for name, s in load_skills().items() if s.model_invocable}
 
 
-def load_skills(directory: Path | None = None) -> dict[str, Skill]:
+def load_skills() -> dict[str, Skill]:
     """All valid skills by name. A broken skill is logged and skipped so one bad edit cannot take the chat down."""
-    directory = directory or SKILLS_DIR
     skills: dict[str, Skill] = {}
-    if not directory.is_dir():
+    if not SKILLS_DIR.is_dir():
         return skills
-    for path in sorted(directory.glob(f"*/{SKILL_FILE}")):
+    for path in sorted(SKILLS_DIR.glob(f"*/{SKILL_FILE}")):
         if path.is_symlink() or path.parent.is_symlink():
             continue          # a skill is a real folder inside the skills directory, never a link out of it
         try:

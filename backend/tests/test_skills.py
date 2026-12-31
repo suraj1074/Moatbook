@@ -45,11 +45,12 @@ def test_folder_name_must_be_a_valid_name():
         parse_skill("Demo_1", "---\nname: Demo_1\ndescription: d\n---\nB")
 
 
-def test_a_broken_skill_is_skipped_and_the_others_still_load(tmp_path, caplog):
+def test_a_broken_skill_is_skipped_and_the_others_still_load(tmp_path, caplog, monkeypatch):
     write(tmp_path, "good", "name: good\ndescription: fine")
     write(tmp_path, "bad", "name: wrong\ndescription: fine")
     (tmp_path / "no-file").mkdir()
-    assert set(load_skills(tmp_path)) == {"good"}
+    monkeypatch.setattr(skills, "SKILLS_DIR", tmp_path)
+    assert set(load_skills()) == {"good"}
     assert "skipping skill bad" in caplog.text
 
 

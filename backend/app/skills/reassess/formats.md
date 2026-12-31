@@ -1,5 +1,5 @@
 # Formats of thesis.md and tracking.md
-These are guidance for you, not rules a program checks. Write both documents carefully and complete: the user sees the diff of what you wrote.
+Write both documents carefully and complete: the user sees the diff of what you wrote.
 
 # thesis.md
 Short and crisp. Aim for at most 1,000 words in total. Because it is loaded into every conversation, every sentence should earn its place.
@@ -36,7 +36,7 @@ Measurable triggers, for example "wire and cable segment margin below 9% in H2FY
 - New version: only when the thesis itself may no longer be right, and only with the user's approval. Bump the version number, add the line "Supersedes: v<N-1>. <one-line reason>" under the Version line, and say what changed in the change log. The old text is not kept, so the change log is the record.
 
 # tracking.md
-Also short: it is loaded every time. Aim for at most 12 key items, 8 risks and 8 developments.
+Also short: it is loaded every time. Aim for about 12 key items, 8 risks and 8 developments at most. These numbers are guidance, not rigid limits: with too many items nobody reads them, so keep only what matters.
 
 ```
 # <SYMBOL> - Tracking
@@ -73,7 +73,7 @@ Key items:
 
 Risks: Severity is H, M or L. Status is Open, Watching or Closed.
 
-Developments: newest first, dated YYYY-MM-DD. Thesis effect is supports, neutral or challenges. If there are more than 8, append the oldest to research/developments-log.md with edit_file (a table with the same columns; create it if missing) in the same turn, and leave them out of tracking.md.
+Developments: only material developments, those that affect the thesis or a key item, never every piece of news. Newest first, dated YYYY-MM-DD. Thesis effect is supports, neutral or challenges. If the list grows past about 8, append the oldest to research/developments-log.md with edit_file (a table with the same columns; create it if missing) in the same turn, and leave them out of tracking.md.
 
 # Consolidate, do not accumulate
 Before adding a key item, risk or development, read the existing rows. If one already says the same thing, update that row (new values, new status, new evidence) and do not add a second. Merge overlapping risks. A development that continues an earlier one (a competitor's entry progressing, for example) updates that row. Stay within the sizes above by merging, not by dropping what matters. In your assessment, say which rows you updated or merged and why any new row is not a duplicate.

@@ -10,10 +10,11 @@ Purpose: decide whether the thesis still holds and propose complete, consistent 
 thesis.md and tracking.md are in the context. Read them as written: the thesis claims, the "what would change my mind" triggers, every key item, every risk, every development. If thesis.md is still the unwritten template, this is an initial draft: use research/first-look-*.md, research/hypotheses.md and financials/ as the evidence base.
 
 ## Step 2. Gather what is new
-Use whatever the user pointed to. If they did not, check what is new since the dates in tracking.md: refresh_financials, then the latest announcements, news and, if a new quarter has reported, the new call transcript and presentation (download them into sources/ and read the relevant pages). Do not edit anything yet.
+Use whatever the user pointed to. If they did not, look only for what is new. Take the dates in tracking.md and in the research/ notes already written (first-look-*.md, hypotheses.md, deep-dive notes), compare them with today's date, and search only for information after those dates: refresh_financials, then the latest announcements, news and, if a new quarter has reported, the new call transcript and presentation (download them into sources/ and read the relevant pages). Do not edit anything yet.
 
 ## Step 3. Think it through (silently)
 Do this thinking without writing it into the reply: the reply is only the assessment in Step 4. Do not paste tables, documents or notes while thinking.
+For a first thesis (thesis.md is still the template) there is nothing to compare with: skip "what changed" and instead work out, from the first look, the hypotheses and the research notes, why the stock could work, what could go wrong, the valuation view and what would change your mind, then continue with points 2 and 3 below. The rest of this list is for an update.
 1. What changed? For every key item: the new value, and whether it moved across or toward its watch level. For every risk: better, worse or unchanged, and why. Which developments are new?
 2. What might be off? Take each claim under "Why it could work" and ask what would make it false and whether the new evidence weakens it. Is any risk missing or under-rated? Are we reading the data the way the market is? Is any "what would change my mind" trigger hit or close?
 3. Verdict on the thesis: holds, adjusted (evidence and wording change, the thesis stands), or may have changed (a core driver is broken or a trigger is hit). If it may have changed, say plainly why, and propose a new version only if the thesis must be rewritten.

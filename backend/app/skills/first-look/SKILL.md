@@ -5,8 +5,8 @@ description: "First-time analysis of the active stock: pull the data and documen
 Run the FIRST LOOK on the active stock. If no stock is active, tell the user to select or add one and stop.
 
 The goal is not a final verdict. It is to (1) get the data and key documents into the workspace, (2) work out what the numbers say, \
-(3) state the hypotheses that decide whether this is a good investment, (4) give an evidence-based first view on whether a deep dive is worth the time, \
-and (5) leave a clear agenda so the deep dive can start immediately. This is a screening view for the user's own research, not investment advice: no price targets, no buy or sell calls.
+(3) state the hypotheses that decide whether the user can make money in this stock over the next 1 to 3 years, (4) give an evidence-based first view on whether a deep dive is worth the time, \
+and (5) propose the deep dives to run next, for the user to choose from. This is a screening view for the user's own research, not investment advice: no price targets, no buy or sell calls.
 
 Everything you write goes to research/ or financials/. Do NOT touch thesis.md or tracking.md in this run: the user decides later whether to promote the work into them.
 
@@ -27,7 +27,7 @@ State the basis you use (consolidated unless the data says otherwise) and the da
 From get_document_list and the announcements, download up to 5 documents with download_document (skip any already in sources/, look in every subfolder): the latest annual report, \
 the two latest earnings-call transcripts, the latest results or investor presentation (look for it in the announcements), and the latest credit rating rationale if there is one \
 (find it with get_company_announcements, category credit_rating; its link may be a PDF or a web page; use kind credit_rating). If a download fails, record the exact document under "Data gaps" and move on.
-Read selectively with search_in_file and read_file, at most about 12 reads in total, 1 to 3 pages each:
+Read selectively with search_in_file and read_file: the pages that matter, not whole documents.
 - annual report: what the business does and how it earns, the industry and competitive position, segment mix, stated strategy, capex plans, risk factors, auditor remarks, related-party dealings (the business and industry pages feed "Company in brief", so read those first)
 - calls and presentation: guidance, margin drivers, demand and order-book commentary, capex, anything management is defensive about
 
@@ -50,7 +50,7 @@ Use today's date from the context. Put the source next to numbers: (Screener, co
 If a file already has content, never replace it: append a new section headed with today's date.
 
 ### a) financials/custom-ratios.md
-6 to 10 ratios that suit this company and its sector. Do not calculate anything yourself: call save_custom_ratios, which computes each ratio by code from the data behind financials/screener.md and writes the file. \
+These are the key ratios the user will use to judge this company's financial performance, so pick the 6 to 10 that matter for how this business makes money (its sector, its model, what could go wrong). Do not calculate anything yourself: call save_custom_ratios, which computes each ratio by code from the data behind financials/screener.md and writes the file. \
 Give each ratio a name, a formula over the rows of the data (for example [Operating Profit] / [Sales]), a unit, a plain-words definition and why it matters. \
 A ratio that needs a figure from a document rather than from the statements goes in notes, with its citation. This file is the one exception to "never replace an existing file": it is regenerated, so include every ratio it should hold.
 
@@ -65,7 +65,7 @@ Sections, in this order. Do not repeat the financial tables; refer to financials
    - **The story so far**: a few lines on how the company got here and what management says it is trying to do next (strategy, expansion, capex).
    - **Scale in a few numbers**: at most 4 figures, such as latest revenue, profit, market cap, and employees or capacity if the documents give it. Segment mix as rough shares.
    Draw it from get_company_overview and the annual report, not from memory, and cite the source. If something is not in the data, leave it out instead of guessing.
-3. **Screening view**: "Worth a deep dive: Yes, Maybe, No, or Not enough data", with 2 to 4 sentences of the main reasons.
+3. **Screening view**: can the user make money in this stock over the next 1 to 3 years? Name the levers that could drive it (for example earnings growth, a margin change, capex that adds capacity, a valuation mismatch with peers or with its own history, a turnaround, a re-rating, a corporate action) and say for each whether the evidence supports it, is mixed, or is missing. Then "Worth a deep dive: Yes, Maybe, No, or Not enough data", with 2 to 4 sentences of the main reasons.
 4. **Scorecard** table: Dimension | Rating (Strong, OK, Weak, Unclear) | Evidence. Rows: Growth, Profitability and returns, Cash conversion, Balance sheet, Earnings quality, \
 Ownership, Valuation, Business quality and moat, Sentiment and momentum.
 5. **What has to be true** for this to be an attractive investment (3 to 5 statements).
@@ -81,11 +81,11 @@ Write 4 to 7 hypotheses with IDs H1, H2, and so on, status "Open". Each must be 
 Add a line telling the user to update the status as deep dives progress.
 
 ### d) research/deep-dives.md
-Title "<SYMBOL> - Deep-dive agenda". 5 to 8 items ordered by (impact on the investment decision) times (current uncertainty), grouped under P1, P2, P3. Each item is a checkbox line:
+Title "<SYMBOL> - Proposed deep dives". These are the items you suggest the user should dig into, based on this first look. The user chooses which to run, one or several at a time. 5 to 8 items ordered by (impact on the investment decision) times (current uncertainty), grouped under P1, P2, P3. Each item is a checkbox line:
 - [ ] **DD1. <the question>** (tests H1, H3). Why it matters: ... Where to look: specific documents, sections and data tools. What a useful answer looks like: ...
 End with a section "Documents to collect" listing missing or failed documents as checkboxes (they belong in the matching sources/ subfolder).
 
 ## Step 5. Reply
 End with a short reply of at most 16 lines. Start with the company in 3 to 4 plain lines (what it does, how it earns, the industry, the main competitors), then: the screening view and why, the top 3 hypotheses, the top 3 deep dives, any data gaps, and the paths of the files written. \
-Do not repeat the file contents. Then add the soft ask as the last line: offer to reassess and draft the thesis and tracking from this first look \
-(you will show your assessment and the proposed documents' content in the chat first, and write only after the user says yes).
+Do not repeat the file contents. End with two things: ask which of the proposed deep dives to run (one or several at a time), and ask whether the user has seen something this first look missed, such as a hypothesis they read about somewhere, which you will add to hypotheses.md. \
+Do not offer to write a thesis here. Only if the data looks sufficient to decide, add one line saying that once the user has decided on a position, you can draft the thesis and tracking (/reassess) to check each quarter whether the thesis still holds.
