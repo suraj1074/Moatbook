@@ -21,9 +21,12 @@ interface Props {
   onView: (path: string, patch: ViewState) => void
   /** open a cited file (and page) */
   onCite: (path: string, page?: number) => void
+  /** the chat is hidden to give the document the whole width */
+  wide: boolean
+  onToggleWide: () => void
 }
 
-export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite }: Props) {
+export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite, wide, onToggleWide }: Props) {
   const kind = doc ? fileKind(doc.path) : null
   const isText = kind === 'markdown' || kind === 'text'
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -43,9 +46,16 @@ export function Viewer({ doc, tabs, onActivate, onCloseTab, onView, onCite }: Pr
 
   const name = doc.path.split('/').pop()
   return (
-    <div className="viewer">
+    <div className={`viewer ${wide ? 'wide' : ''}`}>
       <TabStrip tabs={tabs} active={doc.path} onActivate={onActivate} onClose={onCloseTab} />
-      <DocHeader path={doc.path} canReload={isText} onReload={text.reload} onClose={() => onCloseTab(doc.path)} />
+      <DocHeader
+        path={doc.path}
+        canReload={isText}
+        onReload={text.reload}
+        onClose={() => onCloseTab(doc.path)}
+        wide={wide}
+        onToggleWide={onToggleWide}
+      />
       {kind === 'pdf' && (
         <div className="pdf-body">
           <Suspense fallback={<div className="muted pad">Loading viewer…</div>}>

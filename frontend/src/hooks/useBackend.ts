@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import type { ModelInfo } from '../types'
 
+const MODEL_KEY = 'model'
 const STATUS_POLL_MS = 2000
 const STATUS_POLL_TRIES = 10
 
-/** Whether the backend's data tools are up. */
+/** The models the backend offers (and the one picked), and whether its data tools are up. */
 export function useBackend() {
+  const [models, setModels] = useState<ModelInfo[]>([])
+  const [model, setModel] = useState<string>(() => localStorage.getItem(MODEL_KEY) ?? '')
   const [dataStatus, setDataStatus] = useState<string>('starting')
+
+  useEffect(() => {
+    api
+      .models()
+      .then((m) => {
+        setModels(m.models)
+        setModel((cur) => (m.models.some((x) => x.key === cur) ? cur : m.default))
+      })
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     // The data-tools server starts in the background; poll briefly until it is up.
@@ -24,5 +38,9 @@ export function useBackend() {
     return () => clearTimeout(timer)
   }, [])
 
-  return { dataStatus }
+  useEffect(() => {
+    if (model) localStorage.setItem(MODEL_KEY, model)
+  }, [model])
+
+  return { models, model, setModel, dataStatus }
 }

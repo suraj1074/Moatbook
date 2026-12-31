@@ -1,4 +1,4 @@
-import { Download, RefreshCw, X } from 'lucide-react'
+import { Download, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react'
 import { api } from '../api'
 
 interface Props {
@@ -7,10 +7,13 @@ interface Props {
   canReload: boolean
   onReload: () => void
   onClose: () => void
+  /** widen the document by hiding the chat; without it there is no button */
+  wide?: boolean
+  onToggleWide?: () => void
 }
 
 /** The title of the open document and its buttons. */
-export function DocHeader({ path, canReload, onReload, onClose }: Props) {
+export function DocHeader({ path, canReload, onReload, onClose, wide, onToggleWide }: Props) {
   const name = path.split('/').pop()
   return (
     <div className="panel-head">
@@ -19,6 +22,11 @@ export function DocHeader({ path, canReload, onReload, onClose }: Props) {
         <span className="doc-path">{path.split('/').slice(1, -1).join(' / ')}</span>
       </span>
       <span className="spacer" />
+      {onToggleWide && (
+        <button className="icon-btn" title={wide ? 'Show the chat again' : 'Widen: hide the chat to see wide tables'} onClick={onToggleWide}>
+          {wide ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
+      )}
       {canReload && (
         <button className="icon-btn" title="Reload from disk" onClick={onReload}>
           <RefreshCw size={14} />
