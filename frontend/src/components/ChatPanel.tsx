@@ -25,14 +25,17 @@ interface Props {
   onCite: (path: string, page?: number) => void
   onFilesChanged: () => void
   onFileEdited: (path: string, open: boolean) => void
+  autoSend: { stock: string; text: string } | null
+  onAutoSent: () => void
   hasFirstLook: boolean
+  onAddCompany: () => void
 }
 
 const CONTINUE_TEXT = 'Continue exactly where you stopped. Do not repeat anything you already wrote.'
 
 export function ChatPanel({
   stock, openFile, models, model, onModel, batch, onBatchSent, onBatchRejected, sideCollapsed, onExpandSide, onCite,
-  onFilesChanged, onFileEdited, hasFirstLook,
+  onFilesChanged, onFileEdited, autoSend, onAutoSent, hasFirstLook, onAddCompany,
 }: Props) {
   const store = useChatStore()
   const chats = useChatList(stock, store)
@@ -50,6 +53,15 @@ export function ChatPanel({
     setInput('')
     inputRef.current?.focus()
   }
+
+  // Start a queued command (the first-look run after adding a company) in a chat of its own.
+  useEffect(() => {
+    if (autoSend && autoSend.stock === stock) {
+      onAutoSent()
+      void send(autoSend.text, { newChat: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend, stock])
 
   // Questions collected while reading arrive here as one batch.
   useEffect(() => {
@@ -110,6 +122,7 @@ export function ChatPanel({
               setInput(q)
               inputRef.current?.focus()
             }}
+            onAddCompany={onAddCompany}
           />
         }
       />

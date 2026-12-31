@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { api } from './api'
+import { AddCompanyDialog } from './components/AddCompanyDialog'
 import { ChatPanel } from './components/ChatPanel'
 import { Explorer } from './components/Explorer'
 import { Viewer } from './components/Viewer'
+import { useAddCompany } from './hooks/useAddCompany'
 import { useBackend } from './hooks/useBackend'
 import { useDocTabs } from './hooks/useDocTabs'
 import { useGlobalEvents } from './hooks/useGlobalEvents'
@@ -32,7 +34,8 @@ export default function App() {
   const { sidePanel, chatPanel, sideCollapsed, setSideCollapsed, wide, setWide, toggleSide, toggleWide, showChat } = usePanels(doc !== null)
   const questions = useQuestionBatch(activeStock, showChat)
 
-  useGlobalEvents({ onFocus: () => void refresh(), onToggleSide: toggleSide })
+  const addCompany = useAddCompany({ refresh, setActiveStock, openFile, toast })
+  useGlobalEvents({ onFocus: () => void refresh(), onAddCompany: addCompany.open, onToggleSide: toggleSide })
 
 
   const upload = async (dir: string, files: File[]) => {
@@ -62,6 +65,7 @@ export default function App() {
             onOpenFile={(p) => openFile(p)}
             onSelectStock={setActiveStock}
             onRefresh={() => void refresh()}
+            onAddCompany={addCompany.open}
             onUpload={upload}
             dataStatus={dataStatus}
             onCollapse={toggleSide}
@@ -88,7 +92,10 @@ export default function App() {
               // The first edit of a reply (or a first-look report) gets a tab, without pulling you off the page you are reading.
               if (open) openInBackground(path)
             }}
+            autoSend={addCompany.autoSend}
+            onAutoSent={addCompany.clearAutoSend}
             hasFirstLook={hasFirstLookReport(stocks, activeStock)}
+            onAddCompany={addCompany.open}
           />
         </Panel>
         <PanelResizeHandle className="handle" />
@@ -111,6 +118,7 @@ export default function App() {
         </Panel>
       </PanelGroup>
 
+      {addCompany.adding && <AddCompanyDialog onClose={addCompany.close} onSubmit={addCompany.create} dataStatus={dataStatus} />}
 
       <div className="toasts">
         {toasts.map((t) => (

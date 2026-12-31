@@ -343,6 +343,44 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .diff .hunk { color: var(--muted); }
 
 /* =====================================================================
+   Add-company dialog
+   ===================================================================== */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: start center; padding-top: 12vh; background: rgba(10, 10, 20, 0.45); backdrop-filter: blur(6px); animation: fade 0.14s ease-out; }
+.modal { width: min(560px, calc(100vw - 32px)); max-height: 80vh; display: flex; flex-direction: column; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); animation: pop 0.16s ease-out; overflow: hidden; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+.modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 4px; }
+.modal-head h2 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+.modal-head p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+.modal-body { padding: 14px 22px 6px; overflow: auto; }
+.search-field { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg); transition: border-color 0.15s, box-shadow 0.15s; }
+.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-field svg { color: var(--muted); flex: none; }
+.search-field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 16px; }
+.results { margin: 10px 0 0; display: flex; flex-direction: column; gap: 2px; max-height: 270px; overflow: auto; }
+.result { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: none; text-align: left; }
+.result:hover, .result.active { background: var(--bg-hover); }
+.result.picked { background: var(--accent-soft); border-color: var(--accent); }
+.result .who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.result .co { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result .sym { font-size: 12px; color: var(--muted); }
+.tag { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: var(--bg-sunken); color: var(--muted); border: 1px solid var(--border); }
+.tag.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.search-note { padding: 14px 4px; color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.option-card { display: flex; gap: 14px; align-items: flex-start; margin: 16px 0 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-sunken); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.option-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.option-card .t { font-weight: 650; margin-bottom: 2px; }
+.option-card .d { font-size: 12.8px; color: var(--text-2); line-height: 1.5; }
+.switch { position: relative; flex: none; width: 38px; height: 22px; margin-top: 2px; border-radius: 999px; background: var(--border-strong); transition: background 0.15s; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.15s; }
+.option-card.on .switch { background: var(--accent); }
+.option-card.on .switch::after { transform: translateX(16px); }
+.option-card input { position: absolute; opacity: 0; pointer-events: none; }
+.modal-foot { display: flex; align-items: center; gap: 10px; padding: 12px 22px 18px; }
+.modal-foot .hint-keys { font-size: 12px; color: var(--muted); display: flex; gap: 10px; }
+.form-error { color: var(--danger); font-size: 13px; padding: 4px 0; }
+
+/* =====================================================================
    Toasts
    ===================================================================== */
 .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 150; max-width: 400px; }
