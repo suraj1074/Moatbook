@@ -7,7 +7,7 @@ from app.agent.tools import ToolError, ToolSession
 
 def test_model_skills_come_from_files():
     names = set(model_skills())
-    assert {"reassess", "first-look"} <= names
+    assert {"reassess", "first-look", "deep-dive"} <= names
 
 
 def test_every_skill_has_a_description_and_text():
@@ -18,7 +18,7 @@ def test_every_skill_has_a_description_and_text():
 def test_system_prompt_lists_the_skills_and_leaves_no_placeholder():
     text = prompts.build_system_prompt()
     assert "{skills}" not in text
-    for name in ("reassess", "first-look"):
+    for name in ("reassess", "first-look", "deep-dive"):
         assert f"- {name}:" in text
     assert "soft ask" in text.lower() and "write_file" in text and "propose_core_update" not in text
     # the approval rule stays in the main prompt: through reassess, write only after yes

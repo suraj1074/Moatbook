@@ -10,6 +10,8 @@ and (5) propose the deep dives to run next, for the user to choose from. This is
 
 Everything you write goes to research/ or financials/. Do NOT touch thesis.md or tracking.md in this run: the user decides later whether to promote the work into them.
 
+A first look is a deep dive with limits. Load the skill "deep-dive" first and follow its method for reading, citing and writing notes; the steps below set the limits and the files a first look writes.
+
 Work through the steps in order. The user sees each tool call, so do not narrate. Do not ask questions unless the company cannot be identified. \
 If a data tool fails, note it under "Data gaps" and carry on; retry at most once.
 

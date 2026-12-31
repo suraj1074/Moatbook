@@ -18,6 +18,12 @@ def test_other_text_is_left_alone():
         assert expand_command(text) == text
 
 
+def test_deep_dive_is_a_command_and_never_touches_the_core_documents():
+    text = expand_command("/deep-dive DD2")
+    assert text.startswith("Run a DEEP DIVE") and text.endswith("Extra instructions from the user: DD2")
+    assert "never touches thesis.md or tracking.md" in text
+
+
 def test_reassess_is_a_command_and_points_to_its_formats_file():
     assert "reassess" in {c["name"] for c in list_commands()}
     assert 'file "formats.md"' in expand_command("/reassess")
