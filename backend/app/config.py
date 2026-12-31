@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -60,8 +61,31 @@ class Settings(BaseSettings):
     models: dict[str, ModelSpec] = DEFAULT_MODELS
     default_model: str = "sonnet"
 
+    # The time zone of "today" as the model sees it (an IANA name). Indian markets: IST.
+    timezone: str = "Asia/Kolkata"
     max_agent_steps: int = 40
     max_output_tokens: int = 16000
+    # A reply cut off by the output limit is continued up to this many times before the user is asked to press Continue.
+    agent_max_continuations: int = 2
+    # Long tool-heavy runs: once the conversation passes this many characters (about 90k tokens), the oldest tool
+    # results are replaced by their first `agent_stub_chars` characters. The newest `agent_keep_recent_messages` stay whole.
+    agent_history_budget_chars: int = 350_000
+    agent_keep_recent_messages: int = 4
+    agent_stub_chars: int = 400
+    # The one-line summary of a tool result shown in the chat.
+    tool_summary_chars: int = 160
+    # What the model is given besides the conversation: the thesis and tracking files, the open file, and the file
+    # list of the stock. Earlier messages are dropped, oldest first, beyond `chat_history_chars` (about 30k tokens).
+    context_max_file_chars: int = 14_000
+    context_max_open_file_chars: int = 20_000
+    context_max_listed_files: int = 80
+    chat_history_chars: int = 120_000
+    # The most one chat request may carry. It stops a runaway client; ordinary use is far below it.
+    chat_max_messages: int = 200
+    chat_max_message_chars: int = 200_000
+    chat_max_chips: int = 20            # passages quoted from documents in one message
+    chat_max_chip_chars: int = 20_000   # one quoted passage
+    chat_max_question_chars: int = 4_000  # the question attached to a quoted passage
     # Ask Claude for a summary of its reasoning and stream it to the chat while it works.
     show_thinking: bool = True
     # How much the model thinks: low, medium, high, ... None leaves it to the model's own default.
@@ -122,6 +146,15 @@ class Settings(BaseSettings):
     screener_annual_years: int = 10         # years of annual statements written to screener.md
     company_search_cache_size: int = 200    # recent company searches kept, so typing does not repeat calls
     company_search_max_results: int = 8
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Unknown time zone '{value}'. Use an IANA name such as Asia/Kolkata.") from exc
+        return value
 
     @property
     def allowed_hosts(self) -> list[str]:

@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.api import router
 from app.company_search import CompanySearch
 from app.config import LOOPBACK_HOSTS, Settings, get_settings
+from app.llm import LLM, make_llm
 from app.mcp_bridge import McpBridge, default_screener_command
 from app.agent.tools.screener import SCREENER_TOOLS
 from app.security import LocalGuard
@@ -23,6 +24,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 def create_app(
     settings: Settings | None = None,
+    llm_factory: Callable[[str | None], LLM] | None = None,
     mcp: McpBridge | None = None,
     fetch: Callable | None = None,
 ) -> FastAPI:
@@ -48,6 +50,7 @@ def create_app(
     app.state.mcp = mcp
     app.state.company_search = CompanySearch(settings)
     app.state.fetch = fetch
+    app.state.llm_factory = llm_factory or (lambda model_key: make_llm(settings, model_key))
 
     @app.exception_handler(WorkspaceError)
     async def workspace_error(_: Request, exc: WorkspaceError) -> JSONResponse:

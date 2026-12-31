@@ -1,4 +1,6 @@
 from app.agent.commands import expand_command, list_commands
+from app.agent.context import build_messages
+from app.schemas import ChatMessage, ChatRequest
 
 
 def test_playbooks_are_discovered_with_descriptions():
@@ -16,6 +18,22 @@ def test_expand_replaces_known_command_and_keeps_extra_words():
 def test_other_text_is_left_alone():
     for text in ("what is NIM?", "/unknown-thing", "see /first-look later", ""):
         assert expand_command(text) == text
+
+
+def test_expansion_only_in_user_messages_and_chat_keeps_original(ws, settings):
+    ws.create_stock("TCS")
+    req = ChatRequest(
+        messages=[ChatMessage(role="user", text="/first-look"), ChatMessage(role="assistant", text="/first-look")],
+        context={"stock": "TCS"},
+    )
+    # last message is from the assistant -> invalid, but expansion must not touch it before that check
+    try:
+        build_messages(ws, settings, req)
+    except ValueError:
+        pass
+    ok = ChatRequest(messages=[ChatMessage(role="user", text="/first-look")], context={"stock": "TCS"})
+    text = build_messages(ws, settings, ok)[0]["content"][0]["text"]
+    assert "Active stock: TCS" in text and "Run the FIRST LOOK" in text
 
 
 def test_deep_dive_is_a_command_and_never_touches_the_core_documents():

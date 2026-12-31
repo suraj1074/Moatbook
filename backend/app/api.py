@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Iterator
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 
 from app import chats as chats_mod
 from app.agent.commands import list_commands
+from app.agent.loop import run_agent
 from app.config import Settings
-from app.schemas import ChatUpdate, CreateStock, NewChat
+from app.llm.base import LLMError
+from app.schemas import ChatRequest, ChatUpdate, CreateStock, NewChat, check_chat_request
 from app.workspace import TEXT_EXTS, Workspace, WorkspaceError
 
 log = logging.getLogger("moatbook.api")
@@ -129,3 +133,38 @@ def upload(request: Request, dir: str = Form(...), files: list[UploadFile] = Fil
         except WorkspaceError as exc:
             errors.append({"name": f.filename, "error": exc.message})
     return {"saved": saved, "errors": errors}
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@router.post("/chat")
+def chat(req: ChatRequest, request: Request) -> StreamingResponse:
+    ws, settings = _ws(request), _settings(request)
+    try:
+        check_chat_request(req, settings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    def stream() -> Iterator[str]:
+        try:
+            llm = request.app.state.llm_factory(req.model)
+            mcp = request.app.state.mcp
+            if mcp is not None:
+                mcp.maybe_restart()
+                mcp.wait_ready()
+            for event in run_agent(ws, llm, settings, req, mcp, request.app.state.fetch):
+                yield _sse(event)
+        except LLMError as exc:
+            yield _sse({"type": "error", "message": str(exc)})
+        except Exception:  # noqa: BLE001
+            log.exception("chat failed")
+            yield _sse({"type": "error", "message": "Something went wrong on the server. See the backend log."})
+        yield _sse({"type": "done"})
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

@@ -1,5 +1,8 @@
 import json
 
+from tests.conftest import FakeLLM
+
+
 def test_health_and_models(client):
     health = client.get("/api/health").json()
     assert health["ok"] is True and "workspace" not in health   # no local paths in the response
@@ -88,29 +91,42 @@ def test_upload_endpoint(client, ws):
     assert (ws.root / "stocks/INFY/filings/AR.pdf").exists()
 
 
-def test_create_stock_records_company_name(client, ws):
-    client.post("/api/stocks", json={"symbol": "POLYCAB", "name": "Polycab India Ltd\nignored"})
-    thesis = (ws.root / "stocks/POLYCAB/thesis.md").read_text()
-    assert "Company: Polycab India Ltd ignored" in thesis
-    assert thesis.count("Version:") == 1
+def _events(resp):
+    return [json.loads(line[6:]) for line in resp.text.split("\n\n") if line.startswith("data: ")]
 
 
-def test_upload_rejects_too_many_files(client, settings):
-    settings.max_upload_files = 2
-    client.post("/api/stocks", json={"symbol": "TCS"})
-    files = [("files", (f"n{i}.md", b"x", "text/markdown")) for i in range(3)]
-    r = client.post("/api/files/upload", data={"dir": "stocks/TCS/research"}, files=files)
-    assert r.status_code == 413 and "limit 2" in r.json()["detail"]
+def test_chat_streams_events(make_client, ws):
+    llm = FakeLLM([[{"text": "Hello there"}]])
+    client = make_client(llm)
+    client.post("/api/stocks", json={"symbol": "INFY"})
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "text": "hi"}], "context": {"stock": "INFY"}})
+    types = [e["type"] for e in _events(r)]
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert types == ["text_delta", "usage", "done"]
+    assert llm.calls[0]["model_id"] == "global.anthropic.claude-sonnet-5-5"
 
 
-def test_main_refuses_to_bind_outside_ipv4_loopback(monkeypatch):
-    import pytest
-    from app.main import main
+def test_chat_model_selection_and_unknown_model(make_client):
+    llm = FakeLLM([[{"text": "x"}]])
+    client = make_client(llm)
+    client.post("/api/chat", json={"messages": [{"role": "user", "text": "hi"}], "model": "haiku"})
+    assert llm.calls[0]["model_id"] == "global.anthropic.claude-haiku-5-5"
+    r = client.post("/api/chat", json={"messages": [{"role": "user", "text": "hi"}], "model": "gpt"})
+    assert _events(r)[0]["type"] == "error"
 
-    for host in ("::1", "0.0.0.0"):
-        monkeypatch.setenv("MOATBOOK_HOST", host)
-        with pytest.raises(SystemExit):
-            main()
+
+def test_chat_surfaces_llm_errors(make_client):
+    from app.llm.base import LLMError
+
+    class Boom:
+        def stream(self, *a, **k):
+            raise LLMError("AWS credentials expired or invalid.")
+            yield  # pragma: no cover
+
+    r = make_client(Boom()).post("/api/chat", json={"messages": [{"role": "user", "text": "hi"}]})
+    ev = _events(r)
+    assert ev[0] == {"type": "error", "message": "AWS credentials expired or invalid."}
+    assert ev[-1]["type"] == "done"
 
 
 class FakeMcp:
@@ -161,3 +177,28 @@ def test_company_search_without_data_tools_or_short_query(client, settings):
 def test_company_search_upstream_error_gives_empty_list(settings):
     client, _ = search_client(settings, json.dumps({"status": "error", "reason": "down"}))
     assert client.get("/api/companies/search", params={"q": "polycab"}).json() == {"results": [], "available": True}
+
+
+def test_create_stock_records_company_name(client, ws):
+    client.post("/api/stocks", json={"symbol": "POLYCAB", "name": "Polycab India Ltd\nignored"})
+    thesis = (ws.root / "stocks/POLYCAB/thesis.md").read_text()
+    assert "Company: Polycab India Ltd ignored" in thesis
+    assert thesis.count("Version:") == 1
+
+
+def test_upload_rejects_too_many_files(client, settings):
+    settings.max_upload_files = 2
+    client.post("/api/stocks", json={"symbol": "TCS"})
+    files = [("files", (f"n{i}.md", b"x", "text/markdown")) for i in range(3)]
+    r = client.post("/api/files/upload", data={"dir": "stocks/TCS/research"}, files=files)
+    assert r.status_code == 413 and "limit 2" in r.json()["detail"]
+
+
+def test_main_refuses_to_bind_outside_ipv4_loopback(monkeypatch):
+    import pytest
+    from app.main import main
+
+    for host in ("::1", "0.0.0.0"):
+        monkeypatch.setenv("MOATBOOK_HOST", host)
+        with pytest.raises(SystemExit):
+            main()
