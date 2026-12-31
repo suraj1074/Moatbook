@@ -1,9 +1,32 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Quote } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { chipLabel } from '../lib/chips'
 import type { ChatMessage } from '../types'
 import { Steps, Thinking, WorkingBar } from './ChatParts'
 import { EditCard } from './EditCard'
 import { Markdown } from './Markdown'
+
+/** What the user sent: the passages they quoted, each with its question, and their message. */
+function UserMessage({ message }: { message: ChatMessage }) {
+  return (
+    <>
+      {message.chips && message.chips.length > 0 && (
+        <div className="quote-list">
+          {message.chips.map((c) => (
+            <div key={c.id} className="quote">
+              <div className="quote-head">
+                <Quote size={11} /> {chipLabel(c)}
+              </div>
+              <div className="quote-text">{c.text}</div>
+              {c.question && <div className="quote-q">{c.question}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="bubble">{message.text}</div>
+    </>
+  )
+}
 
 interface AssistantProps {
   message: ChatMessage
@@ -67,7 +90,7 @@ export function ChatMessages({ messages, busy, empty, onContinue, onCite }: Prop
         {messages.map((m, i) => (
           <div key={m.id} className={`msg ${m.role}`}>
             {m.role === 'user' ? (
-              <div className="bubble">{m.text}</div>
+              <UserMessage message={m} />
             ) : (
               <AssistantMessage message={m} canContinue={i === messages.length - 1 && !busy} onContinue={onContinue} onCite={onCite} />
             )}

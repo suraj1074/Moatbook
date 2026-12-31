@@ -79,7 +79,9 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--code-bg); 
 .handle { position: relative; width: 1px; background: var(--border); transition: background 0.15s; }
 .handle::after { content: ''; position: absolute; inset: 0 -4px; }
 /* The highlight is a shadow, not a wider handle: a width change would resize the panels and redraw the PDF. */
-.handle:hover, .handle[data-resize-handle-active] { background: var(--accent); box-shadow: 1px 0 0 var(--accent); }/* =====================================================================
+.handle:hover, .handle[data-resize-handle-active] { background: var(--accent); box-shadow: 1px 0 0 var(--accent); }
+
+/* =====================================================================
    Shared pieces
    ===================================================================== */
 .panel-head {
@@ -122,7 +124,9 @@ select:hover { border-color: var(--border-strong); }
 .error-box { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; background: var(--danger-soft); color: var(--danger); padding: 10px 12px; border-radius: var(--radius); font-size: 13.5px; }
 .spin { animation: spin 1s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--bg); }/* =====================================================================
+kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--bg); }
+
+/* =====================================================================
    Sidebar
    ===================================================================== */
 .explorer { display: flex; flex-direction: column; height: 100%; background: var(--bg-sunken); }
@@ -163,7 +167,9 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .hint { font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 
 .side-empty { margin: 8px; padding: 18px 14px; text-align: center; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--text-2); }
-.side-empty p { margin: 0; line-height: 1.5; }/* =====================================================================
+.side-empty p { margin: 0; line-height: 1.5; }
+
+/* =====================================================================
    Chat
    ===================================================================== */
 .chat { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); }
@@ -173,6 +179,10 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .msg.user { align-self: flex-end; max-width: 88%; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .bubble { background: var(--user-bubble); padding: 10px 15px; border-radius: 18px 18px 6px 18px; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.55; }
 .msg.assistant { width: 100%; font-size: 15px; }
+.quote-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.quote { border-left: 3px solid var(--accent); background: var(--bg-sunken); padding: 7px 11px; border-radius: 0 10px 10px 0; font-size: 12.5px; text-align: left; }
+.quote-head { color: var(--muted); display: flex; gap: 5px; align-items: center; margin-bottom: 3px; font-weight: 600; }
+.quote-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; color: var(--text-2); }
 
 .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .step {
@@ -228,7 +238,9 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .send:hover:not(:disabled) { background: var(--accent-hover); }
 .send:active:not(:disabled) { transform: scale(0.95); }
 .send:disabled { background: var(--border-strong); color: var(--bg); opacity: 1; }
-.send.stop { background: var(--danger); color: #fff; }/* =====================================================================
+.send.stop { background: var(--danger); color: #fff; }
+
+/* =====================================================================
    Document viewer
    ===================================================================== */
 .viewer { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); }
@@ -259,6 +271,12 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .plain { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 13px; line-height: 1.6; }
 .empty { padding: 24px; color: var(--muted); }
 .empty.center { margin: auto; text-align: center; max-width: 360px; }
+.selection-popup {
+  position: absolute; transform: translate(-50%, -100%); z-index: 20;
+  display: inline-flex; align-items: center; gap: 6px; background: var(--text); color: var(--bg); border: none; border-radius: 10px; padding: 7px 13px;
+  box-shadow: var(--shadow-md); font-weight: 600; font-size: 12.5px;
+}
+.selection-popup:hover { background: var(--accent); color: var(--accent-text); }
 
 .pdf-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pdf-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -269,7 +287,9 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .pdf-scroll { flex: 1; min-height: 0; overflow: auto; background: var(--bg-sunken); padding: 14px 0 1px; }
 .pdf-page { position: relative; margin: 0 auto 14px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 22px rgba(0, 0, 0, 0.12); border-radius: 2px; }
 .pdf-page canvas { display: block; }
-.pdf-page .textLayer { user-select: text; }/* =====================================================================
+.pdf-page .textLayer { user-select: text; }
+
+/* =====================================================================
    Markdown (chat answers and documents)
    ===================================================================== */
 .md { line-height: 1.7; overflow-wrap: break-word; color: var(--text); }
@@ -303,7 +323,9 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
   background: var(--accent-soft); color: var(--accent); border: none; border-radius: 999px;
   padding: 0 8px; font-size: 11.5px; font-weight: 600; line-height: 1.65; transition: background 0.12s;
 }
-.cite:hover { background: var(--bg-active); }/* =====================================================================
+.cite:hover { background: var(--bg-active); }
+
+/* =====================================================================
    Edit cards and diffs
    ===================================================================== */
 .edit-card { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 12px; overflow: hidden; background: var(--bg-sunken); }
@@ -325,7 +347,9 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
    ===================================================================== */
 .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 150; max-width: 400px; }
 .toast { background: var(--text); color: var(--bg); padding: 11px 15px; border-radius: 12px; box-shadow: var(--shadow-md); font-size: 13.5px; line-height: 1.45; animation: pop 0.16s ease-out; }
-.toast.error { background: var(--danger); color: #fff; }/* =====================================================================
+.toast.error { background: var(--danger); color: #fff; }
+
+/* =====================================================================
    Chat switcher
    ===================================================================== */
 .switcher { position: relative; min-width: 0; margin-left: 4px; }
@@ -349,3 +373,19 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .notice-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: 12.5px; background: var(--danger-soft); color: var(--danger); }
 .notice-bar button { margin-left: auto; }
 .error-box .btn { height: 30px; flex: none; }
+
+/* Questions collected while reading, shown under the document */
+.qtray { flex: none; max-height: 48%; display: flex; flex-direction: column; border-top: 1px solid var(--border-strong); background: var(--bg-sunken); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.04); }
+.qtray-head { display: flex; align-items: center; gap: 7px; padding: 8px 12px; color: var(--text-2); font-size: 12.5px; font-weight: 650; }
+.qtray-send { padding: 5px 11px; font-size: 12.5px; gap: 5px; }
+.qtray-list { list-style: none; margin: 0; padding: 0 12px 8px; overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.qitem { display: flex; gap: 6px; align-items: flex-start; background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 7px 6px 7px 10px; }
+.qitem-main { flex: 1; min-width: 0; font-size: 12.5px; }
+.qitem-ref { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+.qitem-quote { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
+.qitem-q { color: var(--text); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
+.qdraft { margin: 0 12px 10px; padding: 9px 10px; background: var(--bg); border: 1px solid var(--accent); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.qdraft textarea { width: 100%; resize: none; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; background: var(--bg); color: var(--text); font: inherit; margin-top: 3px; }
+.qdraft textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.qdraft-foot { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.quote-q { margin-top: 4px; color: var(--text); font-weight: 550; }

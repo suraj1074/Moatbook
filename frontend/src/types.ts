@@ -7,6 +7,21 @@ export interface TreeNode {
   children?: TreeNode[]
 }
 
+export interface Chip {
+  id: string
+  file: string
+  text: string
+  start_line?: number | null
+  end_line?: number | null
+  page?: number | null
+  end_page?: number | null
+  /** the user's own question about this passage */
+  question?: string
+}
+
+/** A passage selected in a document, before the user has written a question about it. */
+export type Passage = Omit<Chip, 'id' | 'question'>
+
 export interface ToolStep {
   id: string
   name: string
@@ -25,6 +40,7 @@ export interface FileEdit {
   deletions: number
   created: boolean
 }
+
 export interface ChatMeta {
   id: string
   title: string
@@ -47,6 +63,7 @@ export interface ChatMessage {
   text: string
   /** the model's reasoning summary, streamed while it works */
   thinking?: string
+  chips?: Chip[]
   steps?: ToolStep[]
   edits?: FileEdit[]
   error?: string

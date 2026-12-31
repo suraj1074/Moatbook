@@ -1,9 +1,9 @@
 import { AlertTriangle, PanelLeftOpen, Plus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useChatList, isDraft } from '../hooks/useChatList'
 import { useChatSend } from '../hooks/useChatSend'
 import { useChatStore } from '../hooks/useChatStore'
-import type { ModelInfo } from '../types'
+import type { Chip, ModelInfo } from '../types'
 import { Avatar } from './Avatar'
 import { ChatMessages } from './ChatMessages'
 import { ChatSwitcher } from './ChatSwitcher'
@@ -16,6 +16,10 @@ interface Props {
   models: ModelInfo[]
   model: string
   onModel: (key: string) => void
+  /** questions collected in the viewer, handed over to be sent as one message */
+  batch: { n: number; chips: Chip[] } | null
+  onBatchSent: () => void
+  onBatchRejected: () => void
   sideCollapsed: boolean
   onExpandSide: () => void
   onCite: (path: string, page?: number) => void
@@ -27,7 +31,8 @@ interface Props {
 const CONTINUE_TEXT = 'Continue exactly where you stopped. Do not repeat anything you already wrote.'
 
 export function ChatPanel({
-  stock, openFile, models, model, onModel, sideCollapsed, onExpandSide, onCite, onFilesChanged, onFileEdited, hasFirstLook,
+  stock, openFile, models, model, onModel, batch, onBatchSent, onBatchRejected, sideCollapsed, onExpandSide, onCite,
+  onFilesChanged, onFileEdited, hasFirstLook,
 }: Props) {
   const store = useChatStore()
   const chats = useChatList(stock, store)
@@ -45,6 +50,20 @@ export function ChatPanel({
     setInput('')
     inputRef.current?.focus()
   }
+
+  // Questions collected while reading arrive here as one batch.
+  useEffect(() => {
+    if (!batch) return
+    void send('', {
+      chips: batch.chips,
+      onAccepted: onBatchSent,
+      onRefused: () => {
+        chats.setNotice('The AI is still answering in this chat. Send your questions again when it finishes, or start a new chat.')
+        onBatchRejected()
+      },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batch])
 
   return (
     <div className="chat">
