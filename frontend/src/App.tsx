@@ -1,9 +1,11 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import type { ImperativePanelHandle } from 'react-resizable-panels'
 import { api } from './api'
 import { Explorer } from './components/Explorer'
+import { Viewer } from './components/Viewer'
 import { useBackend } from './hooks/useBackend'
+import { useDocTabs } from './hooks/useDocTabs'
 import { useGlobalEvents } from './hooks/useGlobalEvents'
 import { useToasts } from './hooks/useToasts'
 import { useWorkspace } from './hooks/useWorkspace'
@@ -13,7 +15,7 @@ export default function App() {
   const reportError = useCallback((message: string) => toast(message, 'error'), [toast])
   const { stocks, activeStock, setActiveStock, refresh } = useWorkspace(reportError)
   const { dataStatus } = useBackend()
-  const [openPath, setOpenPath] = useState<string | null>(null)
+  const { tabs, doc, openFile, showTab, closeDocTab, rememberView } = useDocTabs({ activeStock, onStock: setActiveStock, toast })
   const sidePanel = useRef<ImperativePanelHandle>(null)
 
   const toggleSide = () => {
@@ -28,7 +30,10 @@ export default function App() {
     try {
       const res = await api.upload(dir, files)
       await refresh()
-      if (res.saved.length) toast(`Added ${res.saved.length} file${res.saved.length > 1 ? 's' : ''} to ${dir}`)
+      if (res.saved.length) {
+        toast(`Added ${res.saved.length} file${res.saved.length > 1 ? 's' : ''} to ${dir}`)
+        openFile(res.saved[0])
+      }
       res.errors.forEach((e) => toast(`${e.name}: ${e.error}`, 'error'))
     } catch (e) {
       toast(`Upload failed: ${(e as Error).message}`, 'error')
@@ -41,9 +46,9 @@ export default function App() {
         <Panel ref={sidePanel} defaultSize={20} minSize={13} maxSize={35} order={1} collapsible collapsedSize={0}>
           <Explorer
             stocks={stocks}
-            openPath={openPath}
+            openPath={doc?.path ?? null}
             activeStock={activeStock}
-            onOpenFile={setOpenPath}
+            onOpenFile={(p) => openFile(p)}
             onSelectStock={setActiveStock}
             onRefresh={() => void refresh()}
             onUpload={upload}
@@ -53,9 +58,7 @@ export default function App() {
         </Panel>
         <PanelResizeHandle className="handle" />
         <Panel defaultSize={80} minSize={30} order={2}>
-          <div className="side-empty">
-            <p>{openPath ? <code>{openPath}</code> : 'Select a file'}<br />The viewer and the chat arrive in the next changes.</p>
-          </div>
+          <Viewer doc={doc} tabs={tabs} onActivate={showTab} onCloseTab={closeDocTab} onView={rememberView} onCite={openFile} />
         </Panel>
       </PanelGroup>
       <div className="toasts">

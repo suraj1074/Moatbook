@@ -170,6 +170,85 @@ kbd { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1p
 .side-empty p { margin: 0; line-height: 1.5; }
 
 /* =====================================================================
+   Document viewer
+   ===================================================================== */
+.viewer { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); }
+.tabs { display: flex; flex: none; overflow-x: auto; background: var(--bg-sunken); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  display: flex; align-items: center; gap: 6px; flex: 0 1 180px; min-width: 96px; height: 34px; padding: 0 6px 0 12px;
+  font-size: 12.5px; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap;
+  border-right: 1px solid var(--border); border-bottom: 2px solid transparent;
+}
+.tab:hover { background: var(--bg-hover); }
+.tab.on { background: var(--bg); color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab-x { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; }
+.tab:hover .tab-x, .tab.on .tab-x, .tab-x:focus-visible { opacity: 1; }
+.tab-x:hover { background: var(--bg-active); color: var(--text); }
+.doc-meta { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.doc-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-path { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-body { flex: 1; overflow: auto; user-select: text; padding: 8px 28px 60px; }
+/* Prose keeps a readable column; a table may grow past it, up to the width of the panel. */
+.doc-inner { padding-top: 24px; }
+.viewer .md > * { max-width: 780px; margin-left: auto; margin-right: auto; }
+.viewer .md > .table-wrap { width: max-content; min-width: min(100%, 780px); max-width: 100%; }
+.viewer.wide .doc-body { padding-left: 40px; padding-right: 40px; }
+.viewer.wide .md > * { max-width: none; }
+.viewer.wide .md > .table-wrap { max-width: 100%; }
+.plain { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+.empty { padding: 24px; color: var(--muted); }
+.empty.center { margin: auto; text-align: center; max-width: 360px; }
+
+.pdf-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pdf-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pdf-toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: 12.5px; color: var(--muted); background: var(--bg-sunken); border-bottom: 1px solid var(--border); }
+.page-input { width: 46px; text-align: center; padding: 3px 4px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.zoom-pct { background: none; border: none; font-size: 12.5px; min-width: 44px; color: var(--muted); border-radius: 7px; padding: 4px; }
+.zoom-pct:hover { background: var(--bg-hover); }
+.pdf-scroll { flex: 1; min-height: 0; overflow: auto; background: var(--bg-sunken); padding: 14px 0 1px; }
+.pdf-page { position: relative; margin: 0 auto 14px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 22px rgba(0, 0, 0, 0.12); border-radius: 2px; }
+.pdf-page canvas { display: block; }
+.pdf-page .textLayer { user-select: text; }
+
+/* =====================================================================
+   Markdown (chat answers and documents)
+   ===================================================================== */
+.md { line-height: 1.7; overflow-wrap: break-word; color: var(--text); }
+.viewer .md { font-size: 15.5px; line-height: 1.75; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1 { font-size: 1.75em; line-height: 1.25; letter-spacing: -0.025em; margin: 0 0 0.6em; font-weight: 750; }
+.md h2 { font-size: 1.3em; line-height: 1.3; letter-spacing: -0.015em; margin: 1.9em 0 0.55em; font-weight: 700; }
+.md h3 { font-size: 1.1em; margin: 1.5em 0 0.4em; font-weight: 680; }
+.md h4 { font-size: 1em; margin: 1.3em 0 0.3em; font-weight: 680; color: var(--text-2); }
+.md p, .md ul, .md ol, .md blockquote, .md pre { margin: 0.8em 0; }
+.md ul, .md ol { padding-left: 1.4em; }
+.md li { margin: 0.32em 0; }
+.md li::marker { color: var(--muted); }
+.md hr { border: none; border-top: 1px solid var(--border); margin: 1.8em 0; }
+.md strong { font-weight: 650; }
+.md blockquote { border-left: 3px solid var(--border-strong); margin-left: 0; padding: 0.1em 0 0.1em 1em; color: var(--text-2); }
+.md pre { background: var(--code-bg); padding: 13px 15px; border-radius: 12px; overflow: auto; font-size: 13px; line-height: 1.6; }
+.md pre code { background: none; padding: 0; font-size: inherit; }
+.md a { color: var(--accent); text-underline-offset: 3px; }
+.table-wrap { overflow-x: auto; margin: 1.1em 0; border: 1px solid var(--border); border-radius: 12px; }
+.md table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 0.92em; line-height: 1.5; }
+.md th { text-align: left; font-weight: 650; font-size: 0.86em; letter-spacing: 0.02em; color: var(--text-2); background: var(--bg-sunken); white-space: nowrap; }
+.md th, .md td { padding: 9px 13px; border-bottom: 1px solid var(--border); vertical-align: top; min-width: 5em; max-width: 20em; overflow-wrap: normal; word-break: normal; }
+.md th:first-child, .md td:first-child { min-width: 10em; }
+.md tbody tr:last-child td { border-bottom: none; }
+.md tbody tr:hover td { background: var(--bg-sunken); }
+.md td:first-child { font-weight: 550; }
+.cite {
+  display: inline-flex; align-items: center; gap: 4px; vertical-align: 1px;
+  background: var(--accent-soft); color: var(--accent); border: none; border-radius: 999px;
+  padding: 0 8px; font-size: 11.5px; font-weight: 600; line-height: 1.65; transition: background 0.12s;
+}
+.cite:hover { background: var(--bg-active); }
+
+/* =====================================================================
    Toasts
    ===================================================================== */
 .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 150; max-width: 400px; }
